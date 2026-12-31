@@ -83,6 +83,9 @@ function App() {
     <>
       <Header c={c} />
       {trouble && <p class="banner" role="alert">{trouble} <a href="#/chon-may">Chọn máy khác</a></p>}
+      {state.isHub && group.nodes.length < 2 && state.peers.filter((p) => p.isHub).map((p) => (
+        <p class="banner" role="status" key={p.id}>{p.name} cũng đang giữ tin nhắn, nên hai máy chưa thấy nhau. Chỉ cần một máy giữ. <a href="#/chon-may">Vào nhóm của {p.name}</a></p>
+      ))}
       {group.pausedAll && <p class="banner" role="status">Mọi người đang nghỉ. Tin mới sẽ chờ tới khi bạn bấm Làm tiếp.</p>}
       <div class="layout">
         <Nav c={c} view={view ?? ''} />

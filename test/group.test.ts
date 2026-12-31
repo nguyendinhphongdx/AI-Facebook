@@ -139,6 +139,15 @@ test('machines on one network find each other', async () => {
   await letIn(hub, pc);
 });
 
+test('two machines that both keep messages: one can switch to the other', async () => {
+  const { hub, pc } = await group();
+  await pc.api('setup.hub', { self: true });
+  await until('its own group', async () => (await pc.api('state')).group);
+  await pc.api('setup.hub', { address: `127.0.0.1:${hub.daemon.peerPort}` });
+  await letIn(hub, pc);
+  assert.equal((await until('the shared group', async () => (await pc.api('state')).group)).nodes.length, 2);
+});
+
 test('a wrong password gets nowhere', async () => {
   const { hub } = await group();
   const bad = await machine();
