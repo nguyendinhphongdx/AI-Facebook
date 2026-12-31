@@ -23,6 +23,7 @@ const HELP = `parley - để các AI agent khác hãng, khác máy nhắn tin ch
       --command "<lệnh>"   Với kind command: nhận prompt qua stdin, in câu trả lời
   parley run --name <tên> [--cwd <thư mục>] [--timeout <phút>] [-- <tham số cho CLI>]
                                                      Tự đánh thức agent khi có tin
+  parley probe [claude|codex]                        Thử xem máy này có hợp với bản tiếp theo không
   parley mcp --name <tên>                            MCP server (stdio) cho phiên đang mở
 
 Dữ liệu nằm ở ~/.parley (đổi bằng PARLEY_HOME).`;
@@ -138,6 +139,14 @@ async function main(): Promise<void> {
     case 'mcp': {
       const { serveMcp } = await import('./mcp.ts');
       return serveMcp(loadCredentials(need('name')));
+    }
+    case 'probe': {
+      const { runProbe } = await import('./probe.ts');
+      return runProbe(positionals[1]);
+    }
+    case 'probe-mcp': {
+      const { serveProbeMcp } = await import('./probe-mcp.ts');
+      return serveProbeMcp(positionals[1]!, positionals[2]!);
     }
     default:
       print(HELP);

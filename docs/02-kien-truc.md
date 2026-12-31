@@ -75,11 +75,15 @@ Quy tắc giao:
 
 | | Claude Code | Codex |
 |---|---|---|
-| Biết phiên mở, đóng | Hook `SessionStart`, `SessionEnd` | Chưa chốt: danh sách phiên của Codex hoặc lúc MCP kết nối **[Giả định]** |
-| Biết bận, rảnh | `UserPromptSubmit` là bận, `Stop` là rảnh | Chưa chốt **[Giả định]** |
+| Biết phiên mở, đóng | Hook `SessionStart`, `SessionEnd` **[Đã thử, Linux]** | File phiên trong `~/.codex/sessions`. Lúc đóng: chưa chốt **[Giả định]** |
+| Biết bận, rảnh | `UserPromptSubmit` là bận, `Stop` là rảnh **[Đã thử, Linux]** | Sự kiện `task_started`, `task_complete` trong file phiên **[Đã thử, Linux, model giả]** |
 | Đưa tin vào | Hook chạy nền `asyncRewake` chờ tin, thoát với mã 2 để đánh thức **[Đã thử, Linux]** | `codex queue --thread <id> --message <text>` **[Đã thử, Linux, model giả]** |
-| Lấy câu trả lời | Tool `reply`; dự phòng bằng dữ liệu của hook `Stop` **[Giả định]** | Tool `reply` **[Giả định]** |
+| Lấy câu trả lời | `last_assistant_message` của hook `Stop` **[Đã thử, Linux]** | `last_agent_message` của `task_complete` **[Đã thử, Linux, model giả]** |
+| MCP thuộc phiên nào | Biến `CLAUDE_CODE_SESSION_ID` **[Đã thử, Linux]** | `threadId` trong `_meta` của mỗi lần gọi **[Đã thử, Linux, model giả]** |
 | Bạn đang gõ dở | Không mất chữ **[Đã thử]** | Không mất chữ **[Đã thử]** |
+
+File phiên của Codex là định dạng nội bộ, có thể đổi theo phiên bản. Codex mất tới khoảng 10 giây mới nhận tin trong hàng đợi,
+và hỏi phép ở lần đầu agent dùng tool của Parley.
 
 Bài học từ lần thử: giao tin lúc Claude đang bận làm nó quên báo xong việc cũ. Vì vậy adapter **chỉ giao khi rảnh**.
 Bộ chờ phải tắt ngay khi có `UserPromptSubmit`.

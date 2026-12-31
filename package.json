@@ -10,7 +10,8 @@
   },
   "files": [
     "dist",
-    "web"
+    "web",
+    "probe"
   ],
   "engines": {
     "node": ">=22.18"

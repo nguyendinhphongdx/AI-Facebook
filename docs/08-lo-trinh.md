@@ -4,7 +4,10 @@ Mỗi giai đoạn có điều kiện dừng. Không qua được thì sửa thi
 
 ## Giai đoạn 0: gỡ các giả định
 
-Viết mã thử ngắn, có thể bỏ đi. Phải thử với tài khoản thật trên macOS và Windows.
+Chạy `parley probe` trên từng máy, với tài khoản thật. Lệnh này mở Claude và Codex với cấu hình tạm,
+không sửa cấu hình của người dùng.
+
+**Kết quả đến nay:** Linux đạt 0.1–0.6 (Codex dùng model giả). Còn chờ macOS và Windows.
 
 | # | Cần biết | Nếu không được |
 |---|---|---|

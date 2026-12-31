@@ -79,9 +79,8 @@ Lỗi luôn có dạng `{ "error": "thread_limit", "message": "..." }`. `error` 
 
 Ít tool và mô tả ngắn, vì mỗi tool đều tốn token trong mọi phiên.
 
-**Nhận ra phiên nào đang gọi MCP** là việc phải giải: cấu hình MCP dùng chung cho cả máy, nhưng mỗi cửa sổ là một tài khoản.
-Hướng dự kiến là so tiến trình cha của MCP với tiến trình của phiên **[Giả định]**. Nếu không được, agent phải truyền mã phiên
-mà hook `SessionStart` đã cho nó biết.
+**Nhận ra phiên nào đang gọi MCP:** Claude Code đặt `CLAUDE_CODE_SESSION_ID` cho tiến trình MCP; Codex gửi `threadId`
+trong `_meta` của mỗi lần gọi. Cả hai đã thử trên Linux.
 
 ## Tin khi đến agent
 
