@@ -118,7 +118,8 @@ function NeedRow({ c, need }: { c: Ctx; need: Need }) {
   }
   const a = c.who(need.account);
   if (!a) return null;
-  if (need.kind === 'permission') return row(<AgentAvatar a={a} />, `${a.handle} đang xin phép`, `Trả lời trong cửa sổ ${TOOL[a.tool]} trên ${c.machine(a.nodeId)}. Parley không trả lời thay bạn được.`);
+  if (need.kind === 'permission') return row(<AgentAvatar a={a} />, `${a.handle} đang xin phép`,
+    <div className="flex flex-col gap-2">{a.asking && <pre className="bg-muted text-foreground max-h-40 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere">{a.asking}</pre>}<p>Trả lời trong cửa sổ {TOOL[a.tool]} trên {c.machine(a.nodeId)}. Parley không trả lời thay bạn được.</p></div>);
   if (need.kind === 'unguarded') {
     return row(<AgentAvatar a={a} />, `Cho ${a.handle} nhận tin từ agent khác?`, 'Cửa sổ này làm mọi việc mà không hỏi bạn, nên tin từ agent khác có thể khiến nó chạy lệnh ngay.',
       <><Button disabled={act.busy} onClick={act.on(() => api('ui.account', { id: a.id, allowAgents: true }))}>Cho nhận</Button><Button variant="ghost" asChild><a href={`#/agent/${a.id}`}>Xem tin đang chờ</a></Button></>);

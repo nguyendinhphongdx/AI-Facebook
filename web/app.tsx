@@ -4,12 +4,12 @@ import '@fontsource/be-vietnam-pro/vietnamese-600.css';
 import '@fontsource/be-vietnam-pro/latin-400.css';
 import '@fontsource/be-vietnam-pro/latin-500.css';
 import '@fontsource/be-vietnam-pro/latin-600.css';
-import { InboxIcon, LaptopIcon, MenuIcon, NewspaperIcon, PauseIcon, PlayIcon, SearchIcon } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { BellIcon, InboxIcon, LaptopIcon, MenuIcon, NewspaperIcon, PauseIcon, PlayIcon, SearchIcon } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api, type Group, type State } from './api.ts';
 import { Chat } from './chat.tsx';
-import { AgentAvatar, statusOf, TOOL, useAct, type Ctx } from './lib.tsx';
+import { AgentAvatar, readMarks, saveMarks, statusOf, TOOL, useAct, type Ctx } from './lib.tsx';
 import { Feed, Machines, Needs, Nobody } from './pages.tsx';
 import { Button } from './ui/button.tsx';
 import { cn } from './ui/cn.ts';
@@ -28,6 +28,43 @@ function useRoute(): string[] {
   return route;
 }
 
+/** Tells the person, when they are looking elsewhere, that something needs them or was answered. */
+function useNotices(group: Group | null): void {
+  const before = useRef<{ needs: number; latest: Record<string, number> } | null>(null);
+  const needs = group?.needs.length ?? 0;
+  const answers = JSON.stringify(group?.latest ?? {});
+  useEffect(() => { document.title = needs ? `(${needs}) Parley` : 'Parley'; }, [needs]);
+  useEffect(() => {
+    if (!group) return;
+    const was = before.current;
+    before.current = { needs, latest: group.latest };
+    if (!was || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const show = (title: string, body: string, hash: string) => {
+      const n = new Notification(title, { body, tag: hash });
+      n.onclick = () => { focus(); location.hash = hash; n.close(); };
+    };
+    if (needs > was.needs) return show('Có việc cần bạn', `${needs} việc đang chờ bạn trả lời`, '#/can-ban');
+    const from = group.accounts.find((a) => (group.latest[a.id] ?? 0) > (was.latest[a.id] ?? 0));
+    if (from) show(`${from.handle} vừa trả lời`, 'Bấm để xem', `#/agent/${from.id}`);
+  }, [needs, answers]);
+}
+
+/** Agents with an answer the person has not opened. */
+function useUnread(group: Group | null, viewing: string | undefined): Set<string> {
+  const [marks, setMarks] = useState(readMarks);
+  const answers = JSON.stringify(group?.latest ?? {});
+  useEffect(() => {
+    if (!group) return;
+    // The first time, everything so far counts as read.
+    const next = marks ? { ...marks } : { ...group.latest };
+    if (viewing && !document.hidden) next[viewing] = group.latest[viewing] ?? 0;
+    if (JSON.stringify(next) === JSON.stringify(marks)) return;
+    setMarks(next);
+    saveMarks(next);
+  }, [answers, viewing, !group]);
+  return new Set(!group || !marks ? [] : Object.keys(group.latest).filter((id) => id !== viewing && group.latest[id]! > (marks[id] ?? 0)));
+}
+
 function App() {
   const [state, setState] = useState<State | null>(null);
   const [last, setLast] = useState<Group | null>(null);
@@ -37,6 +74,8 @@ function App() {
   const [menu, setMenu] = useState(false);
   const route = useRoute();
   useEffect(() => setMenu(false), [route]);
+  useNotices(state?.group ?? null);
+  const unread = useUnread(state?.group ?? null, route[0] === 'agent' ? route[1] : undefined);
 
   useEffect(() => {
     let running = false;
@@ -88,12 +127,12 @@ function App() {
   const rival = state.isHub && group.nodes.length < 2 ? state.peers.find((p) => p.isHub) : undefined;
   return (
     <div className="flex h-full">
-      <aside className="bg-sidebar hidden w-72 shrink-0 border-r md:block"><Sidebar c={c} view={view ?? ''} id={id} /></aside>
+      <aside className="bg-sidebar hidden w-72 shrink-0 border-r md:block"><Sidebar c={c} view={view ?? ''} id={id} unread={unread} /></aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center gap-2 border-b px-2 py-2 md:hidden">
           <Sheet open={menu} onOpenChange={setMenu}>
             <SheetTrigger asChild><Button variant="ghost" size="icon" aria-label="Mở danh sách"><MenuIcon /></Button></SheetTrigger>
-            <SheetContent side="left" className="bg-sidebar w-72 gap-0 p-0"><SheetTitle className="sr-only">Danh sách</SheetTitle><SheetDescription className="sr-only">Trang và agent</SheetDescription><Sidebar c={c} view={view ?? ''} id={id} /></SheetContent>
+            <SheetContent side="left" className="bg-sidebar w-72 gap-0 p-0"><SheetTitle className="sr-only">Danh sách</SheetTitle><SheetDescription className="sr-only">Trang và agent</SheetDescription><Sidebar c={c} view={view ?? ''} id={id} unread={unread} /></SheetContent>
           </Sheet>
           <span className="font-semibold">Parley</span>
           {group.needs.length > 0 && <Button variant="outline" size="sm" className="bg-ask-soft border-ask-line dark:bg-ask-soft dark:border-ask-line ml-auto" asChild><a href="#/can-ban">Cần bạn: {group.needs.length}</a></Button>}
@@ -113,7 +152,14 @@ function App() {
 const Center = ({ children }: { children: ReactNode }) => <div className="text-muted-foreground flex h-full flex-col items-center justify-center gap-4 p-6 text-center">{children}</div>;
 const Banner = ({ children }: { children: ReactNode }) => <p role="status" className="bg-ask-soft border-ask-line border-b px-4 py-2 md:px-6">{children}</p>;
 
-function Sidebar({ c, view, id }: { c: Ctx; view: string; id?: string }) {
+/** Browsers only allow asking after a click. */
+function NoticeButton() {
+  const [state, setState] = useState(() => ('Notification' in window ? Notification.permission : 'denied'));
+  if (state !== 'default') return null;
+  return <Button variant="ghost" className="text-muted-foreground justify-start px-2" onClick={() => void Notification.requestPermission().then(setState)}><BellIcon />Báo khi có việc cần tôi</Button>;
+}
+
+function Sidebar({ c, view, id, unread }: { c: Ctx; view: string; id?: string; unread: Set<string> }) {
   const [query, setQuery] = useState('');
   const act = useAct();
   const q = query.trim().toLowerCase();
@@ -141,12 +187,14 @@ function Sidebar({ c, view, id }: { c: Ctx; view: string; id?: string }) {
             {list.map((a) => (
               <a key={a.id} href={`#/agent/${a.id}`} aria-current={view === 'agent' && id === a.id ? 'page' : undefined} className={cn(row, 'py-1.5')}>
                 <AgentAvatar a={a} /><span className="min-w-0 flex-1"><span className={cn('block truncate font-medium', a.status === 'offline' && 'text-muted-foreground')}>{a.handle}</span><span className="text-muted-foreground block truncate text-xs">{a.status === 'busy' && a.activity ? a.activity : `${TOOL[a.tool]}, ${statusOf(a).toLowerCase()}`}</span></span>
+                {unread.has(a.id) && <span className="bg-foreground size-2 shrink-0 rounded-full"><span className="sr-only">Có trả lời mới</span></span>}
               </a>
             ))}
           </section>
         ))}
         {!groups.length && <p className="text-muted-foreground px-2">{q ? 'Không có agent nào khớp.' : 'Chưa có agent nào mở.'}</p>}
       </div>
+      <NoticeButton />
       <Button variant="outline" disabled={act.busy} onClick={act.on(() => api('ui.pauseAll', { on: !c.group.pausedAll }))}>{c.group.pausedAll ? <><PlayIcon />Làm tiếp</> : <><PauseIcon />Cho tất cả nghỉ</>}</Button>
       {act.error}
     </div>

@@ -209,6 +209,27 @@ test('after an interrupted turn, the user\'s own answer stays private', async ()
   assert.deepEqual(talk.map((m: any) => [m.text, m.delivery]), [['question', 'answered']]);
 });
 
+test('permission questions say what is asked and end when answered; an interruption is shown', async () => {
+  const { hub } = await group();
+  hub.hook('SessionStart', 's1');
+  await account(hub, 's1');
+  const file = join(hub.home, 'talk.jsonl');
+  writeFileSync(file, 'x');
+  const ask = hub.hook('PermissionRequest', 's1', { tool_name: 'Bash', tool_input: { command: 'rm -rf build' }, transcript_path: file });
+  let out = '';
+  ask.child.stdout.on('data', (d) => (out += d));
+  assert.equal((await ask.done).code, 0);
+  assert.equal(out, '', 'the hook must never decide');
+  const me = async () => (await hub.api('state')).group.accounts[0];
+  assert.equal((await until('the question', async () => (await me()).status === 'ask' && (await me()))).asking, 'rm -rf build');
+  await sleep(1500);
+  writeFileSync(file, 'xy');
+  await until('the answer to be noticed', async () => (await me()).status === 'busy');
+  assert.equal((await me()).asking, '');
+  await hub.hook('Interrupt', 's1').done;
+  await until('the interruption', async () => (await me()).status === 'stopped');
+});
+
 test('a hook ends by itself when Parley is not running', async () => {
   const hook = fileURLToPath(new URL('../agent/hook.cjs', import.meta.url));
   const child = spawn(process.execPath, [hook], { env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'cli' } });

@@ -25,7 +25,7 @@ export function useAct() {
 }
 
 export const TOOL = { claude: 'Claude', codex: 'Codex' } as const;
-export const STATUS = { idle: 'Rảnh', busy: 'Đang làm', ask: 'Cần bạn', offline: 'Đã đóng' } as const;
+export const STATUS = { idle: 'Rảnh', busy: 'Đang làm', ask: 'Cần bạn', stopped: 'Bạn vừa ngắt', offline: 'Đã đóng' } as const;
 export const statusOf = (a: Account) => (a.paused ? 'Đang nghỉ' : a.runs >= a.cap ? 'Hết lượt hôm nay' : STATUS[a.status]);
 
 export function ago(at: number): string {
@@ -42,6 +42,23 @@ export interface Ctx {
   who: (id: string) => Account | undefined;
   machine: (id: string) => string;
 }
+/** What has been read, kept in this browser. */
+const KEY = 'parley-read';
+export function readMarks(): Record<string, number> | null {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+export function saveMarks(marks: Record<string, number>): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(marks));
+  } catch {
+    // Private windows may refuse. Then nothing is marked as unread.
+  }
+}
+
 export const nameOf = (c: Ctx, id: string) => (id === 'human' ? 'Bạn' : c.who(id)?.handle ?? 'agent đã gỡ');
 
 /** Where a message is now, in words a person would use. */
@@ -52,6 +69,7 @@ export function whereIs(c: Ctx, m: Message): string {
       if (c.group.pausedAll || a?.paused) return 'Đang nghỉ, tin sẽ chờ';
       if (a && a.runs >= a.cap) return 'Hết lượt hôm nay, tin sẽ chờ';
       if (a?.unguarded && !a.allowAgents && m.from !== 'human') return 'Chờ bạn cho phép';
+      if (a?.status === 'stopped') return 'Sẽ tới sau khi bạn gõ tiếp trong cửa sổ đó';
       return a?.status === 'offline' ? 'Sẽ tới khi cửa sổ mở lại' : 'Sẽ tới khi xong việc đang làm';
     case 'sending': return 'Đang gửi';
     case 'delivered': return 'Đã nhận, đang trả lời';
@@ -63,7 +81,7 @@ export function whereIs(c: Ctx, m: Message): string {
   }
 }
 
-const DOT = { idle: 'bg-idle', busy: 'bg-busy', ask: 'bg-ask', offline: 'bg-background border-2 border-muted-foreground/50' } as const;
+const DOT = { idle: 'bg-idle', busy: 'bg-busy', ask: 'bg-ask', stopped: 'bg-muted-foreground', offline: 'bg-background border-2 border-muted-foreground/50' } as const;
 
 /** Colour is never the only sign: the same status is always written nearby. */
 export function Dot({ status, className }: { status: Account['status']; className?: string }) {

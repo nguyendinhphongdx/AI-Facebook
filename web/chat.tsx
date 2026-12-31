@@ -1,10 +1,11 @@
-import { PanelRightIcon, SendHorizontalIcon } from 'lucide-react';
+import { ArrowRightLeftIcon, PanelRightIcon, SendHorizontalIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { api, type Account, type Message as Msg } from './api.ts';
 import { AgentAvatar, ago, nameOf, Rich, statusOf, TOOL, useAct, whereIs, type Ctx } from './lib.tsx';
 import { Bubble, BubbleContent } from './ui/bubble.tsx';
 import { Button } from './ui/button.tsx';
 import { Checkbox } from './ui/checkbox.tsx';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog.tsx';
 import { Message, MessageContent, MessageFooter, MessageHeader } from './ui/message.tsx';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet.tsx';
 import { Slider } from './ui/slider.tsx';
@@ -53,17 +54,22 @@ export function Chat({ c, a, version }: { c: Ctx; a: Account; version: number })
   const note = c.group.pausedAll || a.paused ? 'Đang nghỉ, tin sẽ chờ'
     : a.status === 'offline' ? 'Cửa sổ đã đóng, tin sẽ chờ tới khi mở lại'
     : a.status === 'ask' ? `Đang chờ bạn cho phép ở cửa sổ trên ${c.machine(a.nodeId)}`
+    : a.status === 'stopped' ? 'Bạn vừa ngắt nó, tin sẽ tới sau khi bạn gõ tiếp trong cửa sổ đó'
     : a.status === 'busy' ? a.activity || 'Đang làm, tin sẽ tới khi xong việc' : a.activity || 'Rảnh';
   return (
     <section className="flex h-full min-h-0 flex-col" aria-label={`Trò chuyện với ${a.handle}`}>
       <header className="flex items-center gap-3 border-b px-4 py-3 md:px-6">
         <AgentAvatar a={a} large />
         <div className="min-w-0 flex-1"><h1 className="truncate text-base font-semibold">{a.handle}</h1><p className="text-muted-foreground truncate">{TOOL[a.tool]} trên {c.machine(a.nodeId)}. {note}</p></div>
+        <AskOther key={a.id} c={c} a={a} />
         <Details c={c} a={a} />
       </header>
       <div ref={box} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-end gap-6 px-4 py-6 md:px-6">
-          {list?.id === a.id && !shown.length && <p className="text-muted-foreground">Chưa có tin nào. Hỏi {a.handle} về dự án nó đang mở, hoặc giao việc cho nó.</p>}
+          {list?.id === a.id && !shown.length && (
+            <div className="flex flex-col items-start gap-3"><p className="text-muted-foreground">Chưa có tin nào. Hỏi {a.handle} về dự án nó đang mở, hoặc giao việc cho nó.</p>
+              <Button variant="outline" onClick={() => void api('ui.send', { account: a.id, text: 'Bạn đang làm việc gì? Trả lời trong 2 câu.' })}>Hỏi nó đang làm gì</Button></div>
+          )}
           {shown.map((m) => <Line key={m.id} c={c} a={a} m={m} />)}
         </div>
       </div>
@@ -86,6 +92,37 @@ function Line({ c, a, m }: { c: Ctx; a: Account; m: Msg }) {
         {status && <MessageFooter className="px-0 font-normal">{status}</MessageFooter>}
       </MessageContent>
     </Message>
+  );
+}
+
+/** Two agents talking, started by one click instead of by explaining it in a window. */
+function AskOther({ c, a }: { c: Ctx; a: Account }) {
+  const others = c.group.accounts.filter((x) => x.id !== a.id && x.status !== 'offline')
+    .sort((x, y) => Number(x.nodeId === a.nodeId) - Number(y.nodeId === a.nodeId));
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState('');
+  const [text, setText] = useState('Đang làm việc gì, và việc gần nhất đã xong là gì?');
+  const act = useAct();
+  const other = others.find((x) => x.id === picked) ?? others[0];
+  if (!other) return null;
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild><Button variant="outline" size="sm"><ArrowRightLeftIcon /><span className="max-sm:sr-only">Hỏi agent khác</span></Button></DialogTrigger>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Nhờ {a.handle} hỏi agent khác</DialogTitle><DialogDescription>{a.handle} sẽ tự nhắn, chờ trả lời rồi tóm tắt lại cho bạn ở đây.</DialogDescription></DialogHeader>
+        <form className="flex flex-col gap-4" onSubmit={act.on(async () => {
+          await api('ui.send', { account: a.id, text: `Dùng Parley hỏi agent "${other.handle}" câu dưới đây, chờ trả lời rồi tóm tắt ngắn cho tôi. Chỉ hỏi thông tin, không nhờ nó sửa gì.\n\n${text}` });
+          setOpen(false);
+        })}>
+          <label className="flex flex-col gap-2 font-medium">Hỏi ai
+            <select className="border-input bg-background h-9 rounded-md border px-3 font-normal" value={other.id} onChange={(e) => setPicked(e.target.value)}>{others.map((x) => <option key={x.id} value={x.id}>{x.handle} ({TOOL[x.tool]} trên {c.machine(x.nodeId)})</option>)}</select>
+          </label>
+          <label className="flex flex-col gap-2 font-medium">Câu hỏi<Textarea className="font-normal" value={text} required maxLength={2000} onChange={(e) => setText(e.target.value)} /></label>
+          {act.error}
+          <Button className="self-start" disabled={act.busy || !text.trim()}>Nhờ hỏi</Button>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

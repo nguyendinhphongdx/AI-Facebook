@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import type { Session } from '../hub/store.ts';
 import { PublicError } from '../protocol/rpc.ts';
@@ -12,10 +13,19 @@ interface Window {
   waiter: ServerResponse | null;
   hold?: NodeJS.Timeout;
   gone?: NodeJS.Timeout;
+  /** Watches for the person's answer to a permission question. */
+  asked?: NodeJS.Timeout;
   current: string | null;
   ack: { id: string; show: string; done: (ok: boolean) => void } | null;
   /** The terminal shows incoming messages. Other apps may not. */
   terminal: boolean;
+}
+
+/** What a permission question is about, in one short text. */
+export function describeAsk(tool: unknown, input: any): string {
+  const main = input?.command ?? input?.file_path ?? input?.url ?? input?.questions?.[0]?.question ?? input?.description;
+  const text = typeof main === 'string' ? main : '';
+  return (tool === 'Bash' || tool === 'AskUserQuestion' ? text : `${String(tool)}${text && `: ${text}`}`).slice(0, 600);
 }
 
 /**
@@ -71,10 +81,20 @@ export class ClaudeAdapter {
       this.status(w, 'busy');
       return reply({ retire: true, ...(started ? { show: started.show } : {}) });
     }
-    if (event === 'Notification') {
-      if (body.notification_type === 'permission_prompt') this.status(w, 'ask');
+    if (event === 'PermissionRequest') {
+      w.session.asking = describeAsk(body.tool_name, body.tool_input);
+      this.status(w, 'ask');
+      this.watchAnswer(w, String(body.transcript_path ?? ''));
       return reply({ retire: true });
     }
+    if (event === 'Interrupt') {
+      this.retire(w);
+      if (w.current) this.onAnswer(w.current, '');
+      w.current = null;
+      this.status(w, 'stopped');
+      return reply({ retire: true });
+    }
+    if (event !== 'SessionStart' && event !== 'Stop' && event !== 'Waiting') return reply({ retire: true });
     // SessionStart, Stop, or a waiter coming back.
     if (event === 'Stop' && w.current) {
       const answered = w.current;
@@ -121,7 +141,27 @@ export class ClaudeAdapter {
     });
   }
 
+  /**
+   * Nothing is announced when the person answers, but the conversation file grows.
+   * A hook after every tool call would tell too, at the price of a process each time.
+   */
+  private watchAnswer(w: Window, transcript: string): void {
+    const size = () => {
+      try {
+        return statSync(transcript).size;
+      } catch {
+        return -1;
+      }
+    };
+    let before: number | null = null;
+    w.asked = setInterval(() => {
+      const now = size();
+      if (before === null) before = now;
+      else if (now !== before) this.status(w, 'busy');
+    }, 1000);
+  }
   private status(w: Window, status: Session['status']): void {
+    clearInterval(w.asked);
     w.session = { ...w.session, status };
     this.onChange();
   }
@@ -141,6 +181,7 @@ export class ClaudeAdapter {
   }
   private close(id: string, w: Window): void {
     clearTimeout(w.gone);
+    clearInterval(w.asked);
     this.retire(w);
     w.ack?.done(false);
     if (this.windows.get(id) === w) this.windows.delete(id);

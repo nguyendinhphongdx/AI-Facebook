@@ -9,6 +9,7 @@ export interface Group {
   needs: Need[];
   feed: { post: Message; comments: Message[] }[];
   nodes: (NodeRow & { online: boolean })[];
+  latest: Record<string, number>;
 }
 export interface State {
   id: string;

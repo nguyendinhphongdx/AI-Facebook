@@ -22,7 +22,8 @@ const STUCK_MS = 15 * 60_000;
 const MAX_ATTEMPTS = 3;
 
 export type Tool = 'claude' | 'codex';
-export type Status = 'idle' | 'busy' | 'ask' | 'offline';
+/** `stopped`: the user interrupted it, and it cannot be woken before they speak to it again. */
+export type Status = 'idle' | 'busy' | 'ask' | 'stopped' | 'offline';
 
 export interface Session {
   tool: Tool;
@@ -31,6 +32,8 @@ export interface Session {
   status: Exclude<Status, 'offline'>;
   /** The session acts without asking its user. */
   unguarded?: boolean;
+  /** What it is asking permission for, while the status is `ask`. */
+  asking?: string;
 }
 
 export interface Account {
@@ -42,6 +45,7 @@ export interface Account {
   sessionId: string | null;
   status: Status;
   activity: string;
+  asking: string;
   paused: boolean;
   cap: number;
   runs: number;
@@ -124,6 +128,10 @@ export class Store {
       UPDATE accounts SET status = 'offline', session_id = NULL;
       UPDATE deliveries SET status = 'queued' WHERE status = 'sending';
     `);
+    // Groups made before this column existed.
+    if (!this.all('PRAGMA table_info(accounts)').some((c) => c.name === 'asking')) {
+      this.db.exec(`ALTER TABLE accounts ADD COLUMN asking TEXT NOT NULL DEFAULT ''`);
+    }
   }
 
   close(): void {
@@ -218,8 +226,8 @@ export class Store {
           );
         }
         this.run(
-          'UPDATE accounts SET session_id = ?, status = ?, unguarded = ?, last_seen = ? WHERE id = ?',
-          s.id, s.status, s.unguarded ? 1 : 0, now, row.id,
+          'UPDATE accounts SET session_id = ?, status = ?, unguarded = ?, asking = ?, last_seen = ? WHERE id = ?',
+          s.id, s.status, s.unguarded ? 1 : 0, s.status === 'ask' ? (s.asking ?? '').slice(0, 600) : '', now, row.id,
         );
       }
     });
@@ -237,7 +245,7 @@ export class Store {
 
   private readonly toAccount = (r: Row): Account => ({
     id: r.id, handle: r.handle, nodeId: r.node_id, tool: r.tool, cwd: r.cwd, sessionId: r.session_id, status: r.status,
-    activity: r.activity, paused: !!r.paused, cap: r.cap, unguarded: !!r.unguarded, allowAgents: !!r.allow_agents,
+    activity: r.activity, asking: r.asking, paused: !!r.paused, cap: r.cap, unguarded: !!r.unguarded, allowAgents: !!r.allow_agents,
     lastSeen: r.last_seen,
     runs: this.get('SELECT count(*) AS n FROM deliveries WHERE account = ? AND delivered_at > ?', r.id, this.now() - DAY)!.n,
   });
@@ -482,6 +490,11 @@ export class Store {
       post: this.toMessage(r),
       comments: this.all(`${Store.WITH_DELIVERY} WHERE m.thread = ? AND m.seq > ? ORDER BY m.seq LIMIT 100`, r.thread, r.seq).map(this.toMessage),
     }));
+  }
+
+  /** The newest message each agent sent to the person, to tell what is unread. */
+  latest(): Record<string, number> {
+    return Object.fromEntries(this.all(`SELECT sender, max(seq) AS seq FROM messages WHERE recipient = '${HUMAN}' GROUP BY sender`).map((r) => [r.sender, r.seq]));
   }
 
   /** Everything an account said or was told in private, oldest first. */

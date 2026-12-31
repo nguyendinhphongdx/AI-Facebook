@@ -45,7 +45,7 @@ export class Installer {
     return [
       {
         tool: 'claude', name: 'Claude Code', installed: claude.ok, connected: this.claudeConnected(),
-        changes: [`${claudeSettings()}: 5 hook, cho phép công cụ parley`, 'claude mcp add: MCP server parley', 'File cũ được sao lưu trước'],
+        changes: [`${claudeSettings()}: 6 hook, cho phép công cụ parley`, 'claude mcp add: MCP server parley', 'File cũ được sao lưu trước'],
       },
       {
         tool: 'codex', name: 'Codex', installed: codex.ok, connected: read(codexConfig()).includes(BEGIN),
@@ -118,13 +118,13 @@ export class Installer {
     this.stripClaude(settings);
     settings.hooks ??= {};
     const hook = { type: 'command', command: process.execPath, args: [this.hook] };
-    const add = (event: string, h: object, matcher?: string) =>
-      (settings.hooks[event] ??= []).push({ ...(matcher ? { matcher } : {}), hooks: [h] });
+    const add = (event: string, h: object) => (settings.hooks[event] ??= []).push({ hooks: [h] });
     const wait = { ...hook, asyncRewake: true, timeout: 86_400 };
     add('SessionStart', wait);
     add('Stop', wait);
     add('UserPromptSubmit', { ...hook, timeout: 5 });
-    add('Notification', { ...hook, timeout: 5 }, 'permission_prompt');
+    add('PermissionRequest', { ...hook, timeout: 5 });
+    add('Interrupt', { ...hook, timeout: 5 });
     add('SessionEnd', { ...hook, timeout: 5 });
     settings.permissions ??= {};
     settings.permissions.allow = [...(settings.permissions.allow ?? []), PERMISSION];

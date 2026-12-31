@@ -150,7 +150,7 @@ export class Hub {
       // ---- from the person, on any machine ----
       case 'ui.state':
         return {
-          pausedAll: s.pausedAll, accounts: s.accounts(), needs: s.needs(), feed: s.feed(),
+          pausedAll: s.pausedAll, accounts: s.accounts(), needs: s.needs(), feed: s.feed(), latest: s.latest(),
           nodes: s.nodes().filter((n) => n.approved).map((n) => ({ ...n, online: this.rpcs.has(n.id) })),
         };
       case 'ui.conversation':

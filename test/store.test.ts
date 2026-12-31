@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { HUMAN, LIMITS, Store, type Session } from '../src/hub/store.ts';
 import { PublicError } from '../src/protocol/rpc.ts';
@@ -154,6 +158,20 @@ test('one machine cannot answer for another, and joining needs approval', () => 
   assert.deepEqual(s.nodeKey('n2') ?? s.approveNode('n2'), s.nodeKey('n2'));
   s.removeNode('n2');
   assert.equal(s.nodeKey('n2'), null);
+});
+
+test('groups made by an earlier version still open', () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'parley-old-')), 'group.db');
+  const first = new Store(path);
+  first.registerSelf('n1', 'Mac', 'macOS');
+  first.syncSessions('n1', [session('a')]);
+  first.close();
+  const db = new DatabaseSync(path);
+  db.exec('ALTER TABLE accounts DROP COLUMN asking');
+  db.close();
+  const again = new Store(path);
+  assert.equal(again.byHandle('a').asking, '');
+  again.close();
 });
 
 test('waiting messages expire after a week', () => {

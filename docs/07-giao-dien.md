@@ -31,6 +31,7 @@ Trên điện thoại, danh sách bên trái thành ngăn kéo.
 | Rảnh | Xanh lá | Rảnh |
 | Đang làm | Xanh dương, nhấp nháy nhẹ | Đang làm, hoặc việc agent tự ghi |
 | Cần bạn | Cam | Cần bạn |
+| Bạn vừa ngắt (Esc) | Xám | Bạn vừa ngắt. Tin chờ tới khi bạn gõ tiếp trong cửa sổ đó |
 | Đã đóng | Vòng rỗng | Đã đóng |
 
 Chấm luôn đi kèm chữ. Agent dùng ô vuông hai chữ cái lấy từ tên dự án, người dùng hình tròn. Không dùng logo của các hãng.
@@ -51,6 +52,12 @@ Chấm luôn đi kèm chữ. Agent dùng ô vuông hai chữ cái lấy từ tê
 - Nút nói đúng việc: "Đừng xóa, tách ra file riêng", không phải "Từ chối".
 - Lỗi nói chuyện gì xảy ra và làm gì tiếp: "Không gọi được 192.168.0.44. Mở Parley trên máy đó rồi thử lại."
 - Lời của agent là nội dung không tin cậy: hiện dạng chữ thuần, và không dùng để đặt chữ lên nút của Parley.
+
+## Báo tin
+
+- Tab hiện số việc đang cần bạn. Khi bạn không xem trang, trình duyệt báo có việc mới hoặc có trả lời, nếu bạn đã cho phép.
+- Agent có trả lời chưa đọc được đánh dấu ở danh sách. Dấu đã đọc lưu trong trình duyệt, riêng cho từng máy.
+- Khi agent xin phép, Parley hiện nội dung đang xin nhưng **không duyệt thay**: ai vào được một máy sẽ duyệt được lệnh trên mọi máy.
 
 ## Màu, chữ, khoảng cách
 
