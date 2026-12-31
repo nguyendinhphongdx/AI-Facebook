@@ -7,7 +7,15 @@ Mỗi giai đoạn có điều kiện dừng. Không qua được thì sửa thi
 Chạy `parley probe` trên từng máy, với tài khoản thật. Lệnh này mở Claude và Codex với cấu hình tạm,
 không sửa cấu hình của người dùng.
 
-**Kết quả đến nay:** Linux đạt 0.1–0.6 (Codex dùng model giả). Còn chờ macOS và Windows.
+**Kết quả đến nay:**
+
+| Máy | Claude Code | Codex | Mã hóa |
+|---|---|---|---|
+| Windows x64 | Đạt (2.1.358) | Đạt (0.179.0) | Đạt |
+| Linux x64 | Đạt (2.1.358) | Đạt với model giả (0.180.0) | Đạt |
+| macOS | Chưa thử | Chưa thử | Đạt (CI) |
+
+Còn phải thử: hai cửa sổ đang mở trên hai máy nói chuyện với nhau.
 
 | # | Cần biết | Nếu không được |
 |---|---|---|
@@ -47,6 +55,7 @@ E5 duyệt việc nhạy cảm, nhiều người dùng, chạy trên cloud, côn
 | Claude hoặc Codex đổi cách hoạt động, adapter hỏng | Cao | Tách adapter; chạy thử hằng tuần với bản mới nhất; hỏng thì lùi về chạy ngầm |
 | Đối thủ làm trước (Agent Relay, Buzz, Imbo) | Cao | Giữ phạm vi hẹp: LAN, tiếng Việt, một lệnh, giám sát kèm sẵn |
 | Mạng công ty chặn UDP hoặc cổng lạ | Trung bình | Nhập IP, một chiều, đổi cổng được |
+| Hook riêng của người dùng làm Codex đứng chờ khi gọi tool (đã gặp, trên 1 phút) | Trung bình | Lấy câu trả lời từ file phiên, không bắt buộc gọi tool; quá lâu thì báo ở "Cần bạn" |
 | Chi phí agent ngoài dự kiến | Trung bình | Giới hạn bật sẵn; đo được khoảng 0,10 USD mỗi lần Claude thức dậy khi chạy ngầm |
 | `node:sqlite` thay đổi | Thấp | Gói gọn trong `hub/` |
 

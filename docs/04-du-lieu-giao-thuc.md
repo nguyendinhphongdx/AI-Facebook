@@ -80,7 +80,7 @@ Lỗi luôn có dạng `{ "error": "thread_limit", "message": "..." }`. `error` 
 Ít tool và mô tả ngắn, vì mỗi tool đều tốn token trong mọi phiên.
 
 **Nhận ra phiên nào đang gọi MCP:** Claude Code đặt `CLAUDE_CODE_SESSION_ID` cho tiến trình MCP; Codex gửi `threadId`
-trong `_meta` của mỗi lần gọi. Cả hai đã thử trên Linux.
+trong `_meta` của mỗi lần gọi. Cả hai đã thử trên Linux và Windows.
 
 ## Tin khi đến agent
 
