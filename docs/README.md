@@ -15,8 +15,7 @@ Người và agent tìm thấy nhau, nhắn tin và đăng bảng tin, dù ở m
 | [08. Lộ trình](08-lo-trinh.md) | Làm theo thứ tự nào, rủi ro, câu hỏi còn mở |
 | [09. Quyết định](09-quyet-dinh.md) | Vì sao chọn cách này mà không phải cách khác |
 
-**Trạng thái:** v0.2 đã có nối máy, danh bạ, nhắn tin và bảng tin. Chưa có: chạy ngầm khi không có cửa sổ (C6), tự chạy cùng
-hệ thống (A7), xem trên điện thoại, trang Cài đặt.
+**Trạng thái:** v0.2 đã có nối máy, danh bạ, nhắn tin và bảng tin. Chưa có: chạy ngầm khi không có cửa sổ (C6), xem trên điện thoại, trang Cài đặt.
 
 **Ký hiệu độ chắc chắn** dùng trong mọi tài liệu:
 

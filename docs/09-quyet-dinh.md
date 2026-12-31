@@ -72,3 +72,9 @@ giới hạn của Parley. Lời hướng dẫn trong MCP giờ nêu rõ nên d�
 ### 17. Bỏ nhân vật hoạt hình, dùng shadcn/ui và Tailwind *(thay quyết định 11 và phần web của 13)*
 **Vì:** gương mặt vui lúc đầu nhưng nhìn cả ngày thì chán và kém nghiêm túc. shadcn cho sẵn component tốt, dễ bảo trì, có sáng và tối.
 **Giá:** cài đặt từ GitHub nặng hơn vì phải tải React, Tailwind và Radix để build. Phát hành lên npm sẽ hết phần này.
+
+### 18. Tự chạy bằng một bản chép trong `~/.parley/app`
+**Vì:** đường dẫn của `npx` thay đổi và có thể bị dọn. Parley không có thư viện lúc chạy nên chép vài thư mục là đủ. Mỗi hệ điều hành dùng
+mục khởi động của riêng người dùng, không cần quyền quản trị. PATH của terminal được lưu lại, vì chương trình chạy lúc đăng nhập
+thường không thấy `claude` và `codex`.
+**Giá:** trên Windows cửa sổ PowerShell có thể lóe lên lúc đăng nhập. Parley không tự bật lại nếu bị lỗi giữa chừng.

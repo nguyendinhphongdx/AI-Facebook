@@ -7,6 +7,7 @@ import { Button } from './ui/button.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog.tsx';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from './ui/empty.tsx';
 import { Input } from './ui/input.tsx';
+import { Switch } from './ui/switch.tsx';
 
 function Page({ title, note, action, children }: { title: string; note?: string; action?: ReactNode; children: ReactNode }) {
   return (
@@ -142,7 +143,7 @@ export function Machines({ c }: { c: Ctx }) {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3"><div><h2 className="font-semibold">{n.name}</h2><p className="text-muted-foreground">{notes.join(', ')}</p></div>{n.id !== c.state.hub?.id && <Remove name={n.name} on={() => api('ui.machine', { id: n.id, action: 'remove' })} />}</div>
             {list.map((a) => <a key={a.id} href={`#/agent/${a.id}`} className="hover:bg-accent flex items-center gap-3 px-4 py-2.5"><AgentAvatar a={a} /><span className="min-w-0 flex-1"><span className="block truncate font-medium">{a.handle}</span><span className="text-muted-foreground block truncate">{a.activity || TOOL[a.tool]}</span></span><span className="text-muted-foreground">{statusOf(a)}</span></a>)}
             {!list.length && <p className="text-muted-foreground px-4 py-4">Chưa có agent nào mở trên máy này.</p>}
-            {n.id === c.state.id && <Tools lonely={!list.some((a) => a.status !== 'offline')} />}
+            {n.id === c.state.id && <><Tools lonely={!list.some((a) => a.status !== 'offline')} /><Startup /></>}
           </section>
         );
       })}
@@ -159,7 +160,7 @@ function Tools({ lonely }: { lonely: boolean }) {
   if (!tools) return null;
   const found = tools.filter((t) => t.installed);
   return (
-    <div className="bg-muted/50 flex flex-col gap-3 rounded-b-lg border-t px-4 py-3">
+    <div className="bg-muted/50 flex flex-col gap-3 border-t px-4 py-3">
       {!found.length && <p className="text-muted-foreground">Không thấy Claude Code hay Codex được cài trên máy này.</p>}
       {found.map((t) => (
         <div key={t.tool} className="flex min-h-8 items-center justify-between gap-3"><span>{t.name}</span>
@@ -167,6 +168,41 @@ function Tools({ lonely }: { lonely: boolean }) {
         </div>
       ))}
       {lonely && found.some((t) => t.connected) && <p className="text-muted-foreground">Chưa thấy agent? Cửa sổ mở từ trước cần đóng rồi mở lại. Codex hiện sau câu đầu tiên bạn nói với nó.</p>}
+      {act.error}
+    </div>
+  );
+}
+
+interface SystemState {
+  background: boolean;
+  autostart: boolean;
+}
+
+function Startup() {
+  const [system, setSystem] = useState<SystemState | null>(null);
+  const [off, setOff] = useState(false);
+  const act = useAct();
+  const load = async () => setSystem(await api<SystemState>('system'));
+  useEffect(() => void load().catch(() => {}), []);
+  if (off) return <p className="border-t px-4 py-3" role="status">Đã tắt Parley trên máy này. Chạy lại lệnh cài đặt để mở.</p>;
+  if (!system) return null;
+  const change = (on: boolean) => act.on(async () => {
+    await api('system.autostart', { on });
+    setSystem({ ...system, autostart: on });
+    // Moving out of the terminal restarts Parley, which takes a moment.
+    if (on && !system.background) {
+      for (let i = 0; i < 40; i++) {
+        await new Promise((r) => setTimeout(r, 500));
+        const now = await api<SystemState>('system').catch(() => null);
+        if (now?.background) return setSystem(now);
+      }
+      throw new Error('Parley chưa chạy ngầm được. Chạy lại lệnh cài đặt trong terminal để xem lỗi.');
+    }
+  });
+  return (
+    <div className="bg-muted/50 flex flex-col gap-3 rounded-b-lg border-t px-4 py-3">
+      <label className="flex items-start justify-between gap-4"><span>Tự chạy khi bật máy<span className="text-muted-foreground block">{act.busy ? 'Đang chuyển sang chạy ngầm…' : system.background ? 'Đang chạy ngầm, không cần cửa sổ terminal.' : 'Đang chạy trong cửa sổ terminal, đóng cửa sổ đó là Parley tắt.'}</span></span><Switch checked={system.autostart} disabled={act.busy} onCheckedChange={(on) => void change(on)()} /></label>
+      {system.background && <Button variant="outline" size="sm" className="self-start" disabled={act.busy} onClick={act.on(async () => { await api('system.quit'); setOff(true); })}>Tắt Parley trên máy này</Button>}
       {act.error}
     </div>
   );

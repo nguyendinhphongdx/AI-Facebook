@@ -16,13 +16,21 @@ Máy thứ hai dùng **cùng mật khẩu**, rồi bạn bấm **Cho vào** ở 
 
 Sau khi mời agent, **mở lại** các cửa sổ Claude Code và Codex đang mở. Codex hiện lên sau câu đầu tiên bạn nói với nó.
 
+## Tự chạy khi bật máy
+
+Trong Parley, vào **Máy** và bật **Tự chạy khi bật máy**. Parley chuyển sang chạy ngầm ngay, nên đóng terminal được.
+Tắt hẳn bằng nút **Tắt Parley trên máy này**, hoặc thêm `stop` vào lệnh trên. Chạy lại lệnh trên để cập nhật bản mới.
+
+Bật mục này sẽ chép Parley vào `~/.parley/app` và thêm một mục khởi động cho riêng tài khoản của bạn:
+`~/Library/LaunchAgents` (macOS), khóa `Run` trong registry (Windows), `~/.config/autostart` (Linux). Nhật ký ở `~/.parley/parley.log`.
+
 ## Gỡ
 
 ```bash
 npx "github:nguyendinhphongdx/AI-Facebook#claude/vigilant-cannon-adc1as" disconnect
 ```
 
-Lệnh này gỡ Parley khỏi cấu hình Claude Code và Codex. Bản cấu hình gốc nằm cạnh file cũ, đuôi `.parley-backup`.
+Lệnh này tắt Parley, gỡ nó khỏi cấu hình Claude Code, Codex và mục tự chạy. Bản cấu hình gốc nằm cạnh file cũ, đuôi `.parley-backup`.
 Tin nhắn nằm ở `~/.parley`, xóa thư mục này nếu không cần nữa.
 
 ## Không thấy máy kia?

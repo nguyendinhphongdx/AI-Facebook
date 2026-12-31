@@ -29,8 +29,15 @@ async function body(req: IncomingMessage): Promise<any> {
   throw new PublicError('bad_json', 'Request is not valid JSON.');
 }
 
+/** What only the running program can do for itself. */
+export interface System {
+  state(): Promise<{ build: string; background: boolean; autostart: boolean }>;
+  setAutostart(on: boolean): Promise<void>;
+  quit(): void;
+}
+
 /** The page, the hooks and MCP of this machine. Only ever listens on 127.0.0.1. */
-export function createLocalServer(daemon: Daemon): Server {
+export function createLocalServer(daemon: Daemon, system?: System): Server {
   const token = digest(daemon.config.token);
   const matches = (given: string | undefined) => timingSafeEqual(digest(given ?? ''), token);
   const pages = new Set<ServerResponse>();
@@ -65,6 +72,12 @@ export function createLocalServer(daemon: Daemon): Server {
       case 'setup.tool':
         if (p.tool !== 'claude' && p.tool !== 'codex') throw new PublicError('tool', 'Unknown tool.');
         return p.on ? daemon.installer.connect(p.tool) : daemon.installer.disconnect(p.tool);
+      case 'system':
+        return system?.state();
+      case 'system.autostart':
+        return system?.setAutostart(p.on === true);
+      case 'system.quit':
+        return system?.quit();
       default:
         // Agent calls carry a session, and must come through /mcp.
         if (!method.startsWith('ui.')) throw new PublicError('unknown_method', 'Unknown method.');
