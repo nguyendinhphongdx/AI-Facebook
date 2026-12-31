@@ -9,7 +9,7 @@ import '@fontsource/be-vietnam-pro/latin-800.css';
 import './app.css';
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { api, type Account, type Group, type Message, type Need, type State } from './api.ts';
+import { api, type Account, type Group, type Message, type Need, type State, type ToolState } from './api.ts';
 import { Face, Laptop, Me } from './face.tsx';
 import { ago, Button, card, nameOf, STATUS, statusOf, Text, TOOL, useAct, whereIs, type Ctx } from './ui.tsx';
 import { Welcome } from './welcome.tsx';
@@ -368,10 +368,34 @@ function Friends({ c }: { c: Ctx }) {
           <section class="card machine" key={n.id}>
             <div class="row apart"><div><h2>{n.name}</h2><small>{notes.join(', ')}</small></div>{n.id !== c.state.hub?.id && <Remove name={n.name} on={() => api('ui.machine', { id: n.id, action: 'remove' })} />}</div>
             <div class="mates">{list.map((a) => <a key={a.id} class={card(a)} href={`#/ho-so/${a.id}`}><Face tool={a.tool} status={a.status} size={68} /><span><strong>{a.handle}</strong><small>{a.activity || TOOL[a.tool]}</small><b>{statusOf(a)}</b></span></a>)}{!list.length && <p class="quiet">Chưa có agent nào mở trên máy này.</p>}</div>
+            {n.id === c.state.id && <Tools lonely={!list.some((a) => a.status !== 'offline')} />}
           </section>
         );
       })}
     </main>
+  );
+}
+
+/** Whether the agents on this machine are invited, since nothing shows up until they are. */
+function Tools({ lonely }: { lonely: boolean }) {
+  const [tools, setTools] = useState<ToolState[] | null>(null);
+  const act = useAct();
+  const load = async () => setTools(await api<ToolState[]>('tools'));
+  useEffect(() => void load().catch(() => {}), []);
+  const found = tools?.filter((t) => t.installed) ?? [];
+  if (!tools) return null;
+  return (
+    <div class="invites">
+      {!found.length && <p class="quiet">Không thấy Claude Code hay Codex được cài trên máy này.</p>}
+      {found.map((t) => (
+        <div class="row" key={t.tool}>
+          <Face tool={t.tool} status={t.connected ? 'idle' : 'offline'} size={36} /><strong>{t.name}</strong>
+          {t.connected ? <small>Đã mời</small> : <Button main disabled={act.busy} onClick={act.on(async () => { await api('setup.tool', { tool: t.tool, on: true }); await load(); })}>Mời vào</Button>}
+        </div>
+      ))}
+      {lonely && found.some((t) => t.connected) && <p>Đã mời mà chưa thấy? Cửa sổ mở từ trước cần <b>đóng rồi mở lại</b>. Codex hiện sau câu đầu tiên bạn nói với nó.</p>}
+      {act.error}
+    </div>
   );
 }
 
