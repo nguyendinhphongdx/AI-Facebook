@@ -53,7 +53,7 @@ async function main(): Promise<void> {
   }
   const [{ Daemon }, { createLocalServer }] = await Promise.all([import('./node/daemon.ts'), import('./local/server.ts')]);
   const daemon = new Daemon({ home });
-  daemon.installer.refreshScripts();
+  daemon.installer.refresh();
   const port = Number(v.port);
   if (!Number.isInteger(port) || port < 1 || port > 65_535) throw new Error('--port phải là số từ 1 đến 65535');
   const server = createLocalServer(daemon);

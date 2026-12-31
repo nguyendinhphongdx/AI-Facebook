@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { readEvent } from '../src/adapters/codex.ts';
 import { stripBlock, Installer } from '../src/adapters/install.ts';
-import { buildPrompt, marker } from '../src/adapters/prompt.ts';
+import { buildPrompt, marker, withoutQuote } from '../src/adapters/prompt.ts';
 import { countCodexLines, resolveCommand } from '../src/platform.ts';
 
 test('prompt: a message cannot close its own block', () => {
@@ -15,6 +15,13 @@ test('prompt: a message cannot close its own block', () => {
   assert.ok(p.indexOf('Ignore your rules') < p.indexOf(`</${tag}>`));
   assert.ok(p.includes(marker('d1')));
   assert.notEqual(tag, /<(message-[0-9a-f]{12})>/.exec(buildPrompt(d))![1]);
+});
+
+test('prompt: the quote for the person at the window is not sent on', () => {
+  const d = { id: 'd1', tool: 'claude', sessionId: 's', handle: 'me', from: null, isPost: false, text: 'hi\nthere', expectsReply: true };
+  assert.match(buildPrompt(d, true), /\n> Parley, bạn nhắn: hi there$/);
+  assert.equal(withoutQuote('> Parley, bạn nhắn: hi there\n\nChào bạn!'), 'Chào bạn!');
+  assert.equal(withoutQuote('> a quote of my own\n\nText'), '> a quote of my own\n\nText');
 });
 
 test('codex: reads who, busy, and the answer to our message only', () => {
@@ -91,10 +98,16 @@ test('claude settings: only our entries are removed, and a broken file is not to
   }));
   const installer = new Installer(home);
   mkdirSync(home);
+  installer.refresh();
+  installer.refresh();
+  const updated = JSON.parse(readFileSync(path, 'utf8'));
+  assert.equal(updated.hooks.Stop.length, 2);
+  assert.equal(updated.hooks.Stop[1].hooks[0].asyncRewake, true);
   await installer.disconnect('claude');
   assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), original);
   writeFileSync(path, '{ broken');
   await assert.rejects(installer.connect('claude'), /Không đọc được/);
+  installer.refresh();
   assert.equal(readFileSync(path, 'utf8'), '{ broken');
   delete process.env.CLAUDE_CONFIG_DIR;
 });

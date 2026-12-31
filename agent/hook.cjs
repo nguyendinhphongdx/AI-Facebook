@@ -17,8 +17,9 @@ process.stdin.on('data', (d) => (raw += d)).on('end', () => {
     process.exit(0);
   }
   const waits = body.hook_event_name === 'SessionStart' || body.hook_event_name === 'Stop';
-  const { session_id, cwd, permission_mode } = body;
-  const again = { session_id, cwd, permission_mode, hook_event_name: 'Waiting' };
+  body.entrypoint = process.env.CLAUDE_CODE_ENTRYPOINT || '';
+  const { session_id, cwd, permission_mode, entrypoint } = body;
+  const again = { session_id, cwd, permission_mode, entrypoint, hook_event_name: 'Waiting' };
 
   const post = (data) => {
     let local;
@@ -41,6 +42,8 @@ process.stdin.on('data', (d) => (raw += d)).on('end', () => {
           process.exitCode = 2;
           return process.stderr.write(r.wake, () => process.exit(2));
         }
+        // Lets the person see what woke Claude, not just its answer.
+        if (r.show) return process.stdout.write(JSON.stringify({ systemMessage: r.show }), () => process.exit(0));
         if (r.retire || !waits) process.exit(0);
         if (r.again) return post(again);
         retry();

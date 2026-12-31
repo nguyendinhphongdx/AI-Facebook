@@ -181,7 +181,11 @@ test('hooks: busy windows are left alone, closed ones go offline, headless runs 
   const woken = await second.done;
   assert.equal(woken.code, 2);
   assert.match(woken.err, /later/);
-  await hub.hook('UserPromptSubmit', 's1', { prompt: woken.err }).done;
+  const seen = hub.hook('UserPromptSubmit', 's1', { prompt: woken.err });
+  let shown = '';
+  seen.child.stdout.on('data', (d) => (shown += d));
+  await seen.done;
+  assert.equal(JSON.parse(shown).systemMessage, 'Parley, bạn nhắn: later');
   const third = hub.hook('Stop', 's1', { last_assistant_message: 'final' });
   await until('the answer', async () => (await hub.api('ui.conversation', { account: a.id })).at(-1).text === 'final');
   third.child.kill();

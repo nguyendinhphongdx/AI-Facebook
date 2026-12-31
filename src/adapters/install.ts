@@ -105,8 +105,16 @@ export class Installer {
       if (!Object.keys(settings.permissions).length) delete settings.permissions;
     }
   }
-  private async connectClaude(): Promise<void> {
+  /** Bring our own entries up to date after an update. Does nothing where Parley is not connected. */
+  refresh(): void {
+    this.refreshScripts();
+    if (!this.claudeConnected()) return;
     const settings = this.claudeSettings();
+    const before = JSON.stringify(settings);
+    this.addClaude(settings);
+    if (JSON.stringify(settings) !== before) save(claudeSettings(), JSON.stringify(settings, null, 2) + '\n');
+  }
+  private addClaude(settings: any): void {
     this.stripClaude(settings);
     settings.hooks ??= {};
     const hook = { type: 'command', command: process.execPath, args: [this.hook] };
@@ -120,6 +128,10 @@ export class Installer {
     add('SessionEnd', { ...hook, timeout: 5 });
     settings.permissions ??= {};
     settings.permissions.allow = [...(settings.permissions.allow ?? []), PERMISSION];
+  }
+  private async connectClaude(): Promise<void> {
+    const settings = this.claudeSettings(); // Read first: a broken file must stop everything.
+    this.addClaude(settings);
     await run('claude', ['mcp', 'remove', '--scope', 'user', 'parley']);
     const added = await run('claude', ['mcp', 'add', '--scope', 'user', 'parley', '--', process.execPath, this.mcp, 'claude']);
     if (!added.ok) throw new PublicError('claude_mcp', `Claude Code không nhận MCP server: ${added.out.slice(0, 200)}`);

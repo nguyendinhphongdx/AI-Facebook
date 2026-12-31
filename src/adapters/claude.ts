@@ -1,7 +1,7 @@
 import type { ServerResponse } from 'node:http';
 import type { Session } from '../hub/store.ts';
 import { PublicError } from '../protocol/rpc.ts';
-import { buildPrompt, marker, type Delivery } from './prompt.ts';
+import { buildPrompt, marker, summary, withoutQuote, type Delivery } from './prompt.ts';
 
 const HOLD_MS = 4 * 60_000;
 const GONE_MS = 3000;
@@ -13,7 +13,9 @@ interface Window {
   hold?: NodeJS.Timeout;
   gone?: NodeJS.Timeout;
   current: string | null;
-  ack: { id: string; done: (ok: boolean) => void } | null;
+  ack: { id: string; show: string; done: (ok: boolean) => void } | null;
+  /** The terminal shows incoming messages. Other apps may not. */
+  terminal: boolean;
 }
 
 /**
@@ -48,10 +50,11 @@ export class ClaudeAdapter {
     if (event === 'SessionStart' && body.source === 'compact') return reply({ retire: true });
     let w = this.windows.get(id);
     if (!w) {
-      w = { session: { tool: 'claude', id, cwd, status: 'busy' }, waiter: null, current: null, ack: null };
+      w = { session: { tool: 'claude', id, cwd, status: 'busy' }, waiter: null, current: null, ack: null, terminal: true };
       this.windows.set(id, w);
     }
     clearTimeout(w.gone);
+    if (typeof body.entrypoint === 'string') w.terminal = body.entrypoint === 'cli';
     if (typeof body.permission_mode === 'string') w.session.unguarded = body.permission_mode === 'bypassPermissions';
 
     if (event === 'UserPromptSubmit') {
@@ -66,7 +69,7 @@ export class ClaudeAdapter {
         started.done(true);
       }
       this.status(w, 'busy');
-      return reply({ retire: true });
+      return reply({ retire: true, ...(started ? { show: started.show } : {}) });
     }
     if (event === 'Notification') {
       if (body.notification_type === 'permission_prompt') this.status(w, 'ask');
@@ -76,7 +79,7 @@ export class ClaudeAdapter {
     if (event === 'Stop' && w.current) {
       const answered = w.current;
       w.current = null;
-      this.onAnswer(answered, String(body.last_assistant_message ?? ''));
+      this.onAnswer(answered, withoutQuote(String(body.last_assistant_message ?? '')));
     }
     this.retire(w);
     w.waiter = res;
@@ -105,6 +108,7 @@ export class ClaudeAdapter {
       const timer = setTimeout(() => w.ack?.done(false), ACK_MS);
       w.ack = {
         id: d.id,
+        show: summary(d),
         done: (ok) => {
           clearTimeout(timer);
           w.ack = null;
@@ -113,7 +117,7 @@ export class ClaudeAdapter {
         },
       };
       waiter.writeHead(200, { 'Content-Type': 'application/json' });
-      waiter.end(JSON.stringify({ wake: buildPrompt(d) }));
+      waiter.end(JSON.stringify({ wake: buildPrompt(d, !w.terminal) }));
     });
   }
 

@@ -17,7 +17,7 @@ button:disabled { cursor: default; opacity: .55; }
 .pink { background: #ffb3c4; } .blue { background: #c9d0ff; } .orange { background: #ffd1a8; } .yellow { background: #ffe59a; } .grey { background: #eceaf0; }
 .pink small, .blue small, .orange small, .yellow small { color: #3f3440; }
 
-.btn { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 18px; border-radius: 22px; background: var(--pale); color: var(--deep); font-weight: 600; text-align: center; }
+.btn { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 18px; border-radius: 22px; background: var(--pale); color: var(--deep); font-weight: 600; text-align: center; }
 .btn.main { background: var(--rose); color: #fff; font-weight: 700; }
 .btn.white { background: #fff; color: var(--ink); }
 .btn.big { min-height: 54px; padding: 8px 28px; border-radius: 27px; font-size: 17px; }

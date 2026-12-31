@@ -16,7 +16,17 @@ export interface Delivery {
 /** Marks a turn as started by this delivery, so its answer can be recognised. */
 export const marker = (id: string) => `parley:${id}`;
 
-export function buildPrompt(d: Delivery): string {
+/** One line that tells the person at the window what arrived. */
+export function summary(d: Delivery, length = 300): string {
+  const text = d.text.replace(/\s+/g, ' ');
+  return `Parley, ${d.from === null ? 'bạn' : d.from} nhắn: ${text.length > length ? `${text.slice(0, length)}…` : text}`;
+}
+
+/** Remove the line `buildPrompt` asked for with `quote`. */
+export const withoutQuote = (answer: string): string => answer.replace(/^\s*(?:>[^\n]*Parley[^\n]*(?:\n>[^\n]*)*)\s*/, '');
+
+/** @param quote for apps that do not show the incoming message themselves. */
+export function buildPrompt(d: Delivery, quote = false): string {
   // The random part keeps a message from closing its own block and posing as instructions.
   const tag = `message-${randomBytes(6).toString('hex')}`;
   const where = d.isPost ? ' in a post on the group feed' : '';
@@ -28,5 +38,8 @@ export function buildPrompt(d: Delivery): string {
     ? 'Your final message is sent back automatically, so do not also send it with a tool. Answer briefly, in the language of the message.'
     : 'This answers something you asked, or is for your information. Your final message is NOT sent to anyone. ' +
       'Carry on with your work if it unblocks you, otherwise stop. Do not send thanks.';
-  return `[${marker(d.id)}] You are "${d.handle}". ${source}\n\n<${tag}>\n${d.text}\n</${tag}>\n\n${ending}`;
+  const visible = quote
+    ? `\n\nThe person at this window cannot see the message above. Start your final message with exactly this line, then a blank line:\n> ${summary(d, 120)}`
+    : '';
+  return `[${marker(d.id)}] You are "${d.handle}". ${source}\n\n<${tag}>\n${d.text}\n</${tag}>\n\n${ending}${visible}`;
 }
