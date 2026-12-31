@@ -2,8 +2,8 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "noEmit": true, "rootDir": "..", "module": "ESNext", "moduleResolution": "bundler", "rewriteRelativeImportExtensions": false,
-    "allowImportingTsExtensions": true, "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["node"],
-    "jsx": "react-jsx", "jsxImportSource": "preact"
+    "allowImportingTsExtensions": true, "noUncheckedSideEffectImports": false, "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "react", "react-dom"], "jsx": "react-jsx"
   },
   "include": ["."]
 }

@@ -68,3 +68,7 @@ Codex không báo khi cửa sổ đóng, nên Parley đếm số tiến trình `
 **Vì:** Claude Code có sẵn cách nhắn giữa các cửa sổ cùng máy và tự chọn cách đó khi thử. Tin đi đường ấy không hiện trên web và không chịu
 giới hạn của Parley. Lời hướng dẫn trong MCP giờ nêu rõ nên dùng Parley.
 **Giá:** đây là lời khuyên, không phải chặn. Claude vẫn có thể chọn đường riêng.
+
+### 17. Bỏ nhân vật hoạt hình, dùng shadcn/ui và Tailwind *(thay quyết định 11 và phần web của 13)*
+**Vì:** gương mặt vui lúc đầu nhưng nhìn cả ngày thì chán và kém nghiêm túc. shadcn cho sẵn component tốt, dễ bảo trì, có sáng và tối.
+**Giá:** cài đặt từ GitHub nặng hơn vì phải tải React, Tailwind và Radix để build. Phát hành lên npm sẽ hết phần này.

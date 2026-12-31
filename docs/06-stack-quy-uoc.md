@@ -10,7 +10,7 @@
 | Giữa các máy | JSON từng dòng trên `node:tls` | Không cần thư viện |
 | Dữ liệu | `node:sqlite` | Không cần biên dịch trên Windows. Node còn ghi là thử nghiệm, nên mọi SQL nằm trong `hub/` để đổi được |
 | MCP | Tự viết phần cần dùng, kiểm thử bằng SDK chính thức | Chạy được ngoài gói npm |
-| Web | Preact, CSS thuần, esbuild | Build nhanh, vì `npx` từ GitHub build trên máy người dùng |
+| Web | React, Tailwind, shadcn/ui, đóng gói bằng esbuild | Component có sẵn, dễ bảo trì |
 | Test | `node:test` | |
 | Kiểm tra code | `tsc` | |
 | CI | GitHub Actions: Linux, macOS, Windows | Lỗi Windows đầu tiên chỉ lộ ra khi chạy thật |
