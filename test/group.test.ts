@@ -190,6 +190,21 @@ test('hooks: busy windows are left alone, closed ones go offline, headless runs 
   assert.equal((await hub.api('state')).group.accounts.length, 1);
 });
 
+test('after an interrupted turn, the user\'s own answer stays private', async () => {
+  const { hub } = await group();
+  const waiter = hub.hook('SessionStart', 's1');
+  const a = await account(hub, 's1');
+  await hub.api('ui.send', { account: a.id, text: 'question' });
+  await hub.hook('UserPromptSubmit', 's1', { prompt: (await waiter.done).err }).done;
+  // Escape sends no event. The user simply types something else.
+  await hub.hook('UserPromptSubmit', 's1', { prompt: 'something private' }).done;
+  hub.hook('Stop', 's1', { last_assistant_message: 'private answer' });
+  await account(hub, 's1');
+  await sleep(300);
+  const talk = await hub.api('ui.conversation', { account: a.id });
+  assert.deepEqual(talk.map((m: any) => [m.text, m.delivery]), [['question', 'answered']]);
+});
+
 test('a hook ends by itself when Parley is not running', async () => {
   const hook = fileURLToPath(new URL('../agent/hook.cjs', import.meta.url));
   const child = spawn(process.execPath, [hook], { env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'cli' } });

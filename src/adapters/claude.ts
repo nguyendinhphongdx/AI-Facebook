@@ -57,6 +57,10 @@ export class ClaudeAdapter {
     if (event === 'UserPromptSubmit') {
       this.retire(w);
       const started = w.ack && String(body.prompt).includes(marker(w.ack.id)) ? w.ack : null;
+      // An interrupted turn ends without a word. What follows is between the user and
+      // Claude, and must not be sent to whoever wrote the earlier message.
+      if (w.current) this.onAnswer(w.current, '');
+      w.current = null;
       if (started) {
         w.current = started.id;
         started.done(true);

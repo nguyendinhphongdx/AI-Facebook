@@ -49,7 +49,7 @@ export function readEvent(r: Rollout, line: any, pending: ReadonlySet<string>): 
     r.session.status = 'idle';
     const done = r.current;
     r.current = null;
-    if (done && p.type === 'task_complete') return `${done} ${p.last_agent_message ?? ''}`;
+    if (done) return `${done} ${p.type === 'task_complete' ? p.last_agent_message ?? '' : ''}`;
   }
   return null;
 }
