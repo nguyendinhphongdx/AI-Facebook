@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { delimiter, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { home, type Credentials } from './client.ts';
 
@@ -27,20 +29,44 @@ export class RunError extends Error {
 
 const MAX_OUTPUT = 20 * 1024 * 1024;
 
+/**
+ * Windows cannot start npm's `.cmd` launchers without a shell, and a shell would
+ * reinterpret our arguments. So find the program the launcher points at instead.
+ */
+export function resolveCommand(name: string, path = process.env.PATH ?? ''): { file: string; args: string[] } {
+  for (const dir of path.split(delimiter)) {
+    const base = join(dir.replaceAll('"', ''), name);
+    if (!dir) continue;
+    if (existsSync(`${base}.exe`)) return { file: `${base}.exe`, args: [] };
+    if (!existsSync(`${base}.cmd`)) continue;
+    const targets = [...readFileSync(`${base}.cmd`, 'utf8').matchAll(/"%(?:~dp0|dp0%)\\?([^"]+\.(?:[cm]?js|exe))"/gi)]
+      .map((m) => m[1]!)
+      .filter((t) => t.toLowerCase() !== 'node.exe');
+    const target = targets.at(-1);
+    if (!target) continue;
+    const full = join(dirname(base), ...target.split('\\'));
+    return extname(full).toLowerCase() === '.exe' ? { file: full, args: [] } : { file: process.execPath, args: [full] };
+  }
+  throw new RunError(`Cannot find "${name}" on this machine. Is it installed and on PATH?`);
+}
+
 /** Run a CLI with the prompt on stdin. Message text never touches a command line. */
 function exec(command: string, args: string[], shell: boolean, opts: RunOptions): Promise<{ code: number | null; out: string; err: string }> {
   return new Promise((resolve, reject) => {
     opts.signal.throwIfAborted();
     const posix = process.platform !== 'win32';
     // Its own process group, so stopping also ends the tools the agent started.
-    const child = spawn(command, args, { cwd: opts.cwd, shell, detached: posix, stdio: 'pipe' });
+    const target = posix || shell ? { file: command, args: [] } : resolveCommand(command);
+    const child = spawn(target.file, [...target.args, ...args], {
+      cwd: opts.cwd, shell, detached: posix, stdio: 'pipe', windowsHide: true,
+    });
     let out = '';
     let err = '';
     let hardKill: NodeJS.Timeout | undefined;
     const kill = (sig: NodeJS.Signals) => {
       try {
         if (posix && child.pid) process.kill(-child.pid, sig);
-        else child.kill(sig);
+        else if (child.pid) spawn('taskkill', ['/pid', `${child.pid}`, '/T', '/F'], { stdio: 'ignore', windowsHide: true });
       } catch {
         // Already gone.
       }
