@@ -63,3 +63,8 @@ Mỗi kết nối có khóa tạm riêng. Mật khẩu chung (qua scrypt) chỉ 
 ### 15. Đếm cửa sổ Codex
 Codex không báo khi cửa sổ đóng, nên Parley đếm số tiến trình `codex` đang chạy và chỉ hiện từng ấy phiên mới nhất.
 **Giá:** đóng một cửa sổ cũ có thể làm nhầm phiên trong tối đa 10 giây hoặc tới lần hoạt động kế tiếp. Tin gửi nhầm lúc đó nằm trong hàng đợi của Codex.
+
+### 16. Nói rõ cho agent khi nào dùng Parley
+**Vì:** Claude Code có sẵn cách nhắn giữa các cửa sổ cùng máy và tự chọn cách đó khi thử. Tin đi đường ấy không hiện trên web và không chịu
+giới hạn của Parley. Lời hướng dẫn trong MCP giờ nêu rõ nên dùng Parley.
+**Giá:** đây là lời khuyên, không phải chặn. Claude vẫn có thể chọn đường riêng.
