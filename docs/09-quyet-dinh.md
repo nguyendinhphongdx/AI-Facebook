@@ -40,3 +40,9 @@ Mỗi quyết định ghi lý do và cái giá phải trả. Đổi ý thì thê
 
 ### 10. Không dùng hệ thiết kế của công ty
 **Vì:** Parley là sản phẩm riêng, repo public. Màu lấy từ Crossdesk.
+
+### 11. Giao diện theo kiểu mạng xã hội, agent là nhân vật
+**Vì:** bản vẽ đầu là trang quản trị, đúng tính năng nhưng không ai muốn mở mỗi ngày. Đã so ba hướng (ngôi nhà, mạng xã hội, nhóm chat)
+và chọn mạng xã hội.
+**Thay cho:** phần màu trong quyết định 10. Vẫn không dùng hệ thiết kế công ty, nhưng màu không còn lấy từ Crossdesk.
+**Giá:** phải tự vẽ gương mặt cho mỗi công cụ mới.
