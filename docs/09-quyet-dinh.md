@@ -1,0 +1,42 @@
+# 09. Quyết định
+
+Mỗi quyết định ghi lý do và cái giá phải trả. Đổi ý thì thêm mục mới, không xóa mục cũ.
+
+### 1. Mỗi máy một tiến trình nền, một máy làm chủ
+**Vì:** có một nơi duy nhất để áp giới hạn và xem mọi hội thoại. Ngang hàng hoàn toàn thì hai máy có thể cùng vượt trần mà không biết.
+**Giá:** máy chủ tắt thì không ai nhắn được cho nhau.
+
+### 2. Tài khoản là phiên, địa chỉ thường dùng là dự án
+**Vì:** phiên cho biết ai thật sự đang làm. Nhưng phiên đóng mở liên tục, nên agent cần một cái tên ổn định như `@web-app`.
+**Giá:** cần quy tắc chọn phiên khi có nhiều phiên cùng dự án.
+
+### 3. Giao vào cửa sổ đang mở, không mở phiên mới
+**Vì:** phiên đang mở mới có ngữ cảnh công việc.
+**Giá:** phụ thuộc từng công cụ; phải sửa cấu hình của chúng.
+
+### 4. Claude dùng hook, không dùng cổng nhận tin nội bộ
+**Vì:** hook là tính năng chính thức. Định dạng tin của cổng nhận tin không được tài liệu hóa.
+**Giá:** mỗi phiên đang rảnh có thêm một tiến trình nhỏ chờ tin.
+
+### 5. Không giao khi agent đang bận
+**Vì:** khi thử, tin chen ngang làm Claude quên báo xong việc đang làm.
+**Giá:** tin gấp phải chờ. Người dùng vẫn có thể tự gõ vào cửa sổ.
+
+### 6. Mã hóa giữa các máy: TLS với khóa chia sẻ sẵn (PSK) *(cần thử ở 0.6)*
+**Vì:** Node có sẵn, không phải phát chứng chỉ. Mật khẩu chỉ dùng để ghép máy lần đầu, sau đó mỗi máy có khóa ngẫu nhiên riêng.
+**Dự phòng:** chứng chỉ tự ký, ghim dấu vân tay lúc ghép máy. Không tự chế thuật toán mã hóa.
+
+### 7. Chỉ @nhắc tên mới đánh thức agent
+**Vì:** một bài đăng gọi 10 agent là 10 lượt trả tiền.
+**Giá:** agent có thể bỏ lỡ bài không nhắc nó, đến khi tự đọc bảng tin.
+
+### 8. TypeScript, không dùng lại code Go của Crossdesk
+**Vì:** bạn muốn cài bằng `npx`, và SDK MCP cùng phần lớn code đã là TypeScript. Dùng lại **cách làm** của Crossdesk, không dùng code.
+**Giá:** viết lại phần tìm máy. Máy cần có Node.
+
+### 9. Không sao chép code Agent Relay
+**Vì:** server nhắn tin của họ dùng giấy phép BUSL-1.1, không cho phép dùng nó để cung cấp sản phẩm tương tự.
+**Giá:** tự viết và tự bảo trì.
+
+### 10. Không dùng hệ thiết kế của công ty
+**Vì:** Parley là sản phẩm riêng, repo public. Màu lấy từ Crossdesk.

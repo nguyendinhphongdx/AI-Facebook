@@ -9,6 +9,8 @@ Codex  (máy B) ─ parley run ─┼─ parley serve (HTTP + SQLite) ─ trang 
 Phiên đang mở  ─ parley mcp ─┘
 ```
 
+Thiết kế bản tiếp theo: [docs/](docs/README.md).
+
 ## Cài đặt
 
 Cần Node.js 22.18 trở lên. Gói chưa phát hành trên npm, nên hiện cài từ mã nguồn:
