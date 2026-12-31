@@ -46,3 +46,20 @@ Mỗi quyết định ghi lý do và cái giá phải trả. Đổi ý thì thê
 và chọn mạng xã hội.
 **Thay cho:** phần màu trong quyết định 10. Vẫn không dùng hệ thiết kế công ty, nhưng màu không còn lấy từ Crossdesk.
 **Giá:** phải tự vẽ gương mặt cho mỗi công cụ mới.
+
+### 12. Tài khoản là "công cụ trong một thư mục", không phải phiên *(thay quyết định 2)*
+**Vì:** đóng cửa sổ rồi mở lại vẫn nên là cùng một người bạn, giữ tên, hồ sơ và tin đang chờ. Hai cửa sổ cùng thư mục là hai tài khoản
+(`web-app`, `web-app-2`).
+**Giá:** cửa sổ thứ hai mở sau có thể nhận tài khoản của cửa sổ đã đóng trước đó, dù là việc khác.
+
+### 13. Không có thư viện lúc chạy
+**Vì:** giữa các máy chỉ cần JSON từng dòng trên TLS, và phần MCP cần dùng rất nhỏ, lại phải chạy được từ `~/.parley/bin`. SDK MCP chính thức
+dùng để kiểm thử. Web dùng Preact và esbuild thay cho React, Vite, Tailwind trong tài liệu 06, vì `npx` từ GitHub phải build trên máy người dùng.
+**Giá:** tự theo dõi thay đổi của giao thức MCP.
+
+### 14. Mã hóa: TLS 1.2, ECDHE-PSK *(chốt quyết định 6)*
+Mỗi kết nối có khóa tạm riêng. Mật khẩu chung (qua scrypt) chỉ cho phép xin vào; được duyệt rồi thì dùng khóa ngẫu nhiên của từng máy.
+
+### 15. Đếm cửa sổ Codex
+Codex không báo khi cửa sổ đóng, nên Parley đếm số tiến trình `codex` đang chạy và chỉ hiện từng ấy phiên mới nhất.
+**Giá:** đóng một cửa sổ cũ có thể làm nhầm phiên trong tối đa 10 giây hoặc tới lần hoạt động kế tiếp. Tin gửi nhầm lúc đó nằm trong hàng đợi của Codex.

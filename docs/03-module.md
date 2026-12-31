@@ -4,73 +4,33 @@
 
 ```
 src/
-  cli.ts            Đọc lệnh, khởi động. Không có logic
-  core/             Kiểu dữ liệu và luật thuần: giới hạn, chọn phiên, trạng thái tin
-  protocol/         Định dạng tin giữa các máy, kiểm tra dữ liệu vào, số phiên bản
-  hub/              Lưu trữ (SQLite), giao tin, sự kiện
-  node/             Tìm máy, kết nối, theo dõi phiên, hàng đợi gửi
-  adapters/
-    claude/         Hook, cài và gỡ, giao tin
-    codex/          Queue, cài và gỡ, giao tin
-    headless/       Chạy ngầm CLI bất kỳ
+  cli.ts            Đọc lệnh, khởi động
+  platform.ts       Khác biệt giữa macOS, Windows, Linux
+  protocol/         Gọi qua lại giữa hai máy (rpc), mã hóa (secure)
+  hub/              Lưu trữ và mọi giới hạn (store), giao tin (hub)
+  node/             Cấu hình, tìm máy (discovery), kết nối và ghép máy (daemon)
+  adapters/         claude, codex, nội dung đưa cho agent (prompt), cài và gỡ (install)
   local/            HTTP trên 127.0.0.1: web, MCP, hook
-  platform/         Khác biệt giữa macOS, Windows, Linux
-web/                Giao diện (Vite + React)
-test/
+agent/              hook.cjs và mcp.cjs, chép sang ~/.parley/bin vì đường dẫn của npx không cố định
+web/                Giao diện (Preact), đóng gói bằng esbuild
 ```
 
-## Ai được gọi ai
+## Nguyên tắc
 
-```mermaid
-flowchart TD
-  cli --> node & hub & local
-  local --> node
-  node --> protocol & adapters & platform
-  hub --> protocol & core
-  adapters --> core & platform
-  protocol --> core
-```
-
-- `core` không đọc file, không gọi mạng, không đọc đồng hồ. Thời gian được truyền vào.
-- `hub` và `node` **không import nhau**. Trên máy chủ, chúng vẫn nói chuyện qua `protocol`, nên một máy và nhiều máy chạy cùng đường code.
-- `adapters` không biết hub tồn tại.
-- `web` chỉ gọi `local`.
-- Chỉ `platform` được hỏi đang chạy hệ điều hành nào.
-
-Kiểm tra tự động bằng luật import trong CI.
+- Trên máy giữ tin nhắn, node vẫn nói chuyện với hub qua `rpc`, nên một máy và nhiều máy chạy cùng đường code.
+- Mọi SQL và mọi giới hạn nằm trong `hub/store.ts`. Đồng hồ được truyền vào để kiểm thử.
+- `adapters` không biết hub tồn tại. `web` chỉ gọi `local`.
+- `agent/*.cjs` không dùng thư viện nào, và lỗi gì cũng phải kết thúc êm.
 
 ## Hợp đồng của adapter
 
 ```ts
 interface Adapter {
-  readonly tool: 'claude' | 'codex' | 'headless';
-
-  /** Công cụ có trên máy không, và Parley đã nối vào chưa. */
-  detect(): Promise<{ installed: boolean; version?: string; connected: boolean }>;
-
-  /** Danh sách thay đổi để người dùng xem trước. Không ghi gì. */
-  plan(): Promise<ConfigChange[]>;
-  install(changes: ConfigChange[]): Promise<void>;
-  uninstall(): Promise<void>;
-
-  /** Báo phiên mở, đóng, bận, rảnh. */
-  watch(onChange: (session: SessionState) => void, signal: AbortSignal): void;
-
-  /** Đưa tin vào phiên đang rảnh. Trả về khi phiên đã nhận, không chờ câu trả lời. */
-  deliver(sessionId: string, message: Delivery, signal: AbortSignal): Promise<void>;
+  onChange: () => void;                                  // danh sách phiên đã đổi
+  onAnswer: (deliveryId: string, text: string) => void;  // lượt do tin này gây ra đã xong
+  sessions(): Session[];
+  deliver(d: Delivery): Promise<void>;                   // lỗi 'busy' nghĩa là chờ, không tính là thất bại
 }
 ```
 
-Thêm một công cụ mới là viết một adapter và cho nó qua bộ test chung, không sửa hub hay web.
-
-## Từ code hiện tại
-
-| v0.1 | Đi đâu |
-|---|---|
-| `store.ts` | Tách: luật giới hạn sang `core/`, SQL sang `hub/` |
-| `hub.ts` | `hub/` và `local/` |
-| `bridge.ts` | Phần mượn và gia hạn tin sang `node/` |
-| `adapters.ts` | `adapters/headless/` và `platform/` (tìm lệnh trên Windows) |
-| `mcp.ts` | `local/` |
-| `web/index.html` | Thay bằng ứng dụng mới |
-| Test | Giữ, chuyển theo module |
+Thêm một công cụ mới: viết một adapter, thêm phần cài đặt và một gương mặt.

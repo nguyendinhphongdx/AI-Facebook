@@ -5,18 +5,17 @@
 | Phần | Chọn | Vì sao |
 |---|---|---|
 | Ngôn ngữ | TypeScript, chế độ `strict` | Cài bằng `npx`, một ngôn ngữ cho cả web |
-| Chạy trên | Node.js ≥ 22.18 | Có sẵn SQLite, chạy test TypeScript không cần build |
+| Chạy trên | Node.js ≥ 22.13 | Có sẵn SQLite |
 | HTTP | `node:http` | Vài đường dẫn, không cần framework |
-| WebSocket | `ws` | Node chưa có sẵn phía server |
+| Giữa các máy | JSON từng dòng trên `node:tls` | Không cần thư viện |
 | Dữ liệu | `node:sqlite` | Không cần biên dịch trên Windows. Node còn ghi là thử nghiệm, nên mọi SQL nằm trong `hub/` để đổi được |
-| Kiểm tra dữ liệu vào | `zod` | Đã đi kèm MCP SDK |
-| MCP | `@modelcontextprotocol/sdk` | SDK chính thức |
-| Web | Vite, React, Tailwind | Cùng bộ với trang Crossdesk. Build sẵn nên người dùng không phải cài |
-| Test | `node:test`, Playwright cho web | |
-| Kiểm tra code | `tsc`, ESLint, Prettier | |
+| MCP | Tự viết phần cần dùng, kiểm thử bằng SDK chính thức | Chạy được ngoài gói npm |
+| Web | Preact, CSS thuần, esbuild | Build nhanh, vì `npx` từ GitHub build trên máy người dùng |
+| Test | `node:test` | |
+| Kiểm tra code | `tsc` | |
 | CI | GitHub Actions: Linux, macOS, Windows | Lỗi Windows đầu tiên chỉ lộ ra khi chạy thật |
 
-Thư viện lúc chạy tối đa **4**: `ws`, `zod`, MCP SDK, và một chỗ trống. Thêm cái mới phải ghi vào [quyết định](09-quyet-dinh.md).
+Không có thư viện lúc chạy. Thêm cái đầu tiên phải ghi vào [quyết định](09-quyet-dinh.md).
 
 ## Đặt tên
 
@@ -42,7 +41,7 @@ Dùng đúng từ trong [bảng khái niệm](01-san-pham.md#khái-niệm): `ses
 - Chú thích nói **vì sao**, không kể lại code.
 - Không dùng `any`, trừ kết quả SQL và JSON ngoài, và phải kiểm tra ngay tại chỗ.
 - Dữ liệu từ mạng, file, CLI khác: kiểm tra một lần ở biên, bên trong tin kiểu.
-- Lỗi dự kiến dùng `HubError` có mã. Không bắt lỗi rồi im lặng; nếu cố ý bỏ qua thì ghi lý do.
+- Lỗi dự kiến dùng `PublicError` có mã. Không bắt lỗi rồi im lặng; nếu cố ý bỏ qua thì ghi lý do.
 - Việc chờ lâu nhận `AbortSignal`.
 - Gọi chương trình khác bằng mảng tham số. **Không ghép nội dung tin vào chuỗi lệnh.** Ưu tiên stdin.
   Ngoại lệ: `codex queue` chỉ nhận tin qua tham số, nên phải gọi không qua shell.

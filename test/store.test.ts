@@ -1,136 +1,166 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HubError, LEASE_MS, Store, type Limits } from '../src/store.ts';
+import { HUMAN, LIMITS, Store, type Session } from '../src/hub/store.ts';
+import { PublicError } from '../src/protocol/rpc.ts';
 
-function setup(limits: Partial<Limits> = {}) {
-  const clock = { now: 1_000_000_000 };
-  const s = new Store(':memory:', limits, () => clock.now);
-  for (const n of ['a', 'b', 'c']) s.join(s.createInvite(), n, 'command');
-  return { s, clock };
+const session = (id: string, cwd = `/work/${id}`, more: Partial<Session> = {}): Session => ({ tool: 'claude', id, cwd, status: 'idle', ...more });
+const code = (c: string) => (e: unknown) => e instanceof PublicError && e.code === c;
+
+function setup(...sessions: Session[]) {
+  const clock = { now: 1_800_000_000_000 };
+  const s = new Store(':memory:', () => clock.now);
+  s.registerSelf('n1', 'Mac', 'macOS');
+  s.syncSessions('n1', sessions.length ? sessions : [session('a'), session('b')]);
+  const id = (h: string) => s.byHandle(h).id;
+  const dm = (from: string, to: string, text = 'hi', expectsReply = true) =>
+    s.send({ from: from === HUMAN ? HUMAN : id(from), to: to === HUMAN ? HUMAN : id(to), text, expectsReply });
+  /** Deliver the next message to an agent and answer it. */
+  const work = (h: string, text = 'ok') => {
+    const d = s.take(id(h));
+    if (!d) return null;
+    s.delivered(d.id);
+    return { asked: d.message, reply: s.answer(d.id, 'n1', text) };
+  };
+  return { s, clock, id, dm, work };
 }
-const code = (c: string) => (e: unknown) => e instanceof HubError && e.code === c;
 
-test('an invite works once and expires', () => {
-  const { s, clock } = setup();
-  const invite = s.createInvite();
-  const token = s.join(invite, 'd', 'codex');
-  assert.equal(s.authenticate(token), 'd');
-  assert.throws(() => s.join(invite, 'e', 'codex'), code('bad_invite'));
-  const late = s.createInvite();
-  clock.now += 25 * 3_600_000;
-  assert.throws(() => s.join(late, 'e', 'codex'), code('bad_invite'));
+test('an account belongs to a tool in a folder and outlives its window', () => {
+  const { s, id } = setup(session('w1', '/work/Đơn Hàng'));
+  const first = id('don-hang');
+  s.syncSessions('n1', []);
+  assert.equal(s.byHandle('don-hang').status, 'offline');
+  s.syncSessions('n1', [session('w2', '/work/Đơn Hàng')]);
+  assert.equal(id('don-hang'), first);
+  s.syncSessions('n1', [session('w2', '/work/Đơn Hàng'), session('w3', '/work/Đơn Hàng')]);
+  assert.notEqual(id('don-hang-2'), first);
 });
 
-test('names are unique ignoring case, "human" is reserved, and a taken name keeps the invite', () => {
-  const { s } = setup();
-  const invite = s.createInvite();
-  assert.throws(() => s.join(invite, 'A', 'x'), code('name_taken'));
-  assert.throws(() => s.join(invite, 'Human', 'x'), code('bad_name'));
-  s.join(invite, 'ok', 'x');
+test('a question goes out, the answer comes back and asks for nothing', () => {
+  const { s, dm, work } = setup();
+  dm('a', 'b', 'port?');
+  assert.equal(work('b', '4317')!.reply!.text, '4317');
+  const back = work('a', 'thanks!')!;
+  assert.equal(back.asked.text, '4317');
+  assert.equal(back.reply, null);
+  assert.equal(s.take(s.byHandle('b').id), null);
 });
 
-test('a removed agent loses access and its name can be used again', () => {
-  const { s } = setup();
-  const token = s.join(s.createInvite(), 'd', 'x');
-  s.removeAgent('d');
-  assert.equal(s.authenticate(token), null);
-  assert.throws(() => s.send('a', { to: 'd', text: 'hi' }), code('unknown_agent'));
-  s.join(s.createInvite(), 'd', 'x');
+test('messages wait while an agent is busy, paused, offline or out of runs', () => {
+  const { s, id, dm } = setup();
+  dm('a', 'b');
+  s.setStatus(id('b'), 'busy');
+  assert.equal(s.take(id('b')), null);
+  s.setStatus(id('b'), 'idle');
+  s.updateAccount(id('b'), { paused: true });
+  assert.equal(s.take(id('b')), null);
+  s.updateAccount(id('b'), { paused: false, cap: 0 });
+  assert.equal(s.take(id('b')), null);
+  s.updateAccount(id('b'), { cap: 5 });
+  s.pausedAll = true;
+  assert.equal(s.take(id('b')), null);
+  s.pausedAll = false;
+  s.syncSessions('n1', [session('a')]);
+  assert.equal(s.take(id('b')), null);
+  s.syncSessions('n1', [session('a'), session('b')]);
+  assert.ok(s.take(id('b')));
 });
 
-test('an automatic answer does not ask for another answer', () => {
-  const { s } = setup();
-  s.send('a', { to: 'b', text: 'question' });
-  const [q] = s.claim('b');
-  const { reply } = s.complete('b', q!.id, { reply: 'answer' });
-  assert.equal(reply!.expectsReply, false);
-  const [r] = s.claim('a');
-  assert.equal(r!.text, 'answer');
-  assert.equal(s.complete('a', r!.id, { reply: 'thanks!' }).reply, null);
-  assert.deepEqual(s.claim('b'), []);
+test('a long conversation is held for a person, who can continue or stop it', () => {
+  const { s, dm, work } = setup();
+  for (let i = 0; i < LIMITS.threadTurns; i++) dm(i % 2 ? 'b' : 'a', i % 2 ? 'a' : 'b', `${i}`, false);
+  while (work('a') || work('b'));
+  const held = dm('a', 'b', 'one more');
+  assert.equal(work('b'), null);
+  assert.throws(() => dm('a', 'b'), code('waiting_for_person'));
+  assert.deepEqual(s.needs().map((n) => n.kind), ['long']);
+  s.setThread(held.thread, true);
+  assert.equal(work('b')!.asked.text, 'one more');
+  s.setThread(held.thread, false);
+  assert.throws(() => dm('b', 'a'), code('stopped'));
 });
 
-test('a thread stops at its turn limit until a person releases it', () => {
-  const { s } = setup({ threadTurns: 4 });
-  let last = s.send('a', { to: 'b', text: '1' });
-  for (let i = 2; i <= 4; i++) last = s.send(last.to, { to: last.from, text: `${i}`, replyTo: last.id });
-  const more = () => s.send(last.to, { to: last.from, text: 'more', replyTo: last.id });
-  assert.throws(more, code('thread_limit'));
-  s.setThreadClosed(last.thread, false);
-  more();
+test('a conversation counts again from zero after a quiet hour', () => {
+  const { clock, dm, work } = setup();
+  for (let i = 0; i < LIMITS.threadTurns; i++) dm('a', 'b', `${i}`, false);
+  clock.now += LIMITS.threadResetMs + 1;
+  dm('a', 'b', 'next day', false);
+  assert.ok(work('b'));
 });
 
-test('opening new threads does not get around the pair limit', () => {
-  const { s, clock } = setup({ pairPerHour: 5 });
-  for (let i = 0; i < 5; i++) s.send(i % 2 ? 'a' : 'b', { to: i % 2 ? 'b' : 'a', text: 'hi' });
-  assert.throws(() => s.send('a', { to: 'b', text: 'hi' }), code('pair_limit'));
-  s.send('a', { to: 'c', text: 'others still work' });
-  clock.now += 3_600_001;
-  s.send('a', { to: 'b', text: 'hi' });
+test('a person is asked once, and answering clears it', () => {
+  const { s, dm, work } = setup();
+  s.send({ from: s.byHandle('a').id, to: HUMAN, text: 'Xóa 214 dòng?', expectsReply: true, options: ['Đừng xóa', 'Xóa đi'] });
+  const [need] = s.needs();
+  assert.ok(need?.kind === 'question' && need.message.options.length === 2);
+  dm(HUMAN, 'a', 'Đừng xóa');
+  assert.deepEqual(s.needs(), []);
+  assert.equal(work('a', 'Đã giữ lại')!.reply!.to, HUMAN);
+  assert.deepEqual(s.needs(), []);
 });
 
-test('a blocked answer still finishes the work', () => {
-  const { s } = setup({ threadTurns: 1 });
-  s.send('a', { to: 'b', text: 'q' });
-  const [q] = s.claim('b');
-  assert.equal(s.complete('b', q!.id, { reply: 'x' }).blocked, 'thread_limit');
-  assert.deepEqual(s.claim('b'), []);
+test('a post wakes only the agents it names, and their answers become comments', () => {
+  const { s, work } = setup(session('a'), session('b'), session('c'));
+  s.post(HUMAN, 'Chào @b, gửi mail tới x@c.vn nhé');
+  assert.equal(work('a'), null);
+  assert.equal(work('c'), null);
+  assert.ok(work('b', 'Rõ @a'));
+  assert.equal(s.feed()[0]!.comments[0]!.text, 'Rõ @a');
+  assert.equal(work('a'), null, 'an answer never wakes anyone');
 });
 
-test('run and spend budgets stop deliveries, then free up after a day', () => {
-  for (const [limits, usd] of [[{ runsPerDay: 1 }, 0], [{ usdPerDay: 1 }, 1.5]] as const) {
-    const { s, clock } = setup(limits);
-    s.send('a', { to: 'b', text: '1' });
-    s.send('a', { to: 'b', text: '2' });
-    s.complete('b', s.claim('b')[0]!.id, { usd });
-    assert.deepEqual(s.claim('b'), []);
-    clock.now += 24 * 3_600_000 + 1;
-    assert.equal(s.claim('b')[0]!.text, '2');
-  }
+test('commenting on an agent\'s post reaches its author', () => {
+  const { s, id, work } = setup();
+  const post = s.post(id('a'), 'Xong rồi');
+  s.comment(post.id, 'Tốt lắm, làm tiếp đi');
+  assert.equal(work('a', 'Vâng')!.reply!.replyTo !== null, true);
+  assert.equal(s.feed()[0]!.comments.length, 2);
 });
 
-test('pausing blocks sending and receiving, and stops a running task', () => {
-  const { s } = setup();
-  s.send('a', { to: 'b', text: 'q' });
-  const [q] = s.claim('b');
-  assert.equal(s.renew('b', q!.id).stop, false);
-  s.setPaused('b', true);
-  assert.equal(s.renew('b', q!.id).stop, true);
-  s.release('b', q!.id);
-  assert.deepEqual(s.claim('b'), []);
-  assert.throws(() => s.send('b', { to: 'a', text: 'x' }), code('paused'));
-  s.setPaused('b', false);
-  assert.equal(s.claim('b')[0]!.id, q!.id);
-  s.setPaused(null, true);
-  assert.throws(() => s.send('a', { to: 'b', text: 'x' }), code('paused'));
+test('an agent cannot flood the feed', () => {
+  const { s, id } = setup();
+  for (let i = 0; i < LIMITS.postsPerHour; i++) s.post(id('a'), `${i}`);
+  assert.throws(() => s.post(id('a'), 'more'), code('too_many_posts'));
+  s.post(HUMAN, 'a person still can');
 });
 
-test('a closed thread stops its queue and its running task', () => {
-  const { s } = setup();
-  const m = s.send('a', { to: 'b', text: 'q' });
-  s.claim('b');
-  s.setThreadClosed(m.thread, true);
-  assert.equal(s.renew('b', m.id).stop, true);
-  s.release('b', m.id);
-  assert.deepEqual(s.claim('b'), []);
+test('a window that never asks its user takes agent messages only when allowed', () => {
+  const { s, id, dm, work } = setup(session('a'), session('b', '/work/b', { unguarded: true }));
+  dm('a', 'b', 'from an agent');
+  assert.equal(work('b'), null);
+  assert.deepEqual(s.needs().map((n) => n.kind), ['unguarded']);
+  dm(HUMAN, 'b', 'from the person');
+  assert.equal(work('b')!.asked.text, 'from the person');
+  s.updateAccount(id('b'), { allowAgents: true });
+  assert.equal(work('b')!.asked.text, 'from an agent');
 });
 
-test('a message comes back when its bridge dies, but not forever', () => {
-  const { s, clock } = setup();
-  s.send('a', { to: 'b', text: 'q' });
-  for (let i = 0; i < 3; i++) {
-    assert.equal(s.claim('b').length, 1);
-    assert.equal(s.claim('b').length, 0);
-    clock.now += LEASE_MS + 1;
-  }
-  assert.equal(s.claim('b').length, 0);
-  assert.equal(s.threadMessages(s.threads()[0]!.id)[0]!.status, 'failed');
+test('a failed delivery is tried three times, being busy does not count', () => {
+  const { s, id, dm } = setup();
+  dm('a', 'b');
+  for (let i = 0; i < 5; i++) s.undelivered(s.take(id('b'))!.id, true);
+  for (let i = 0; i < 3; i++) s.undelivered(s.take(id('b'))!.id, false);
+  assert.equal(s.take(id('b')), null);
+  assert.equal(s.conversation(id('b'))[0]!.delivery, 'failed');
 });
 
-test('an agent cannot touch conversations it is not part of', () => {
-  const { s } = setup();
-  const m = s.send('a', { to: 'b', text: 'secret' });
-  s.claim('b');
-  assert.throws(() => s.send('c', { to: 'a', text: 'x', replyTo: m.id }), code('unknown_message'));
-  assert.throws(() => s.complete('c', m.id, { reply: 'x' }), code('unknown_message'));
+test('one machine cannot answer for another, and joining needs approval', () => {
+  const { s, id, dm } = setup();
+  dm('a', 'b');
+  const d = s.take(id('b'))!;
+  assert.equal(s.answer(d.id, 'n2', 'fake'), null);
+  s.requestJoin('n2', 'PC', 'Windows');
+  assert.equal(s.nodeKey('n2'), null);
+  assert.deepEqual(s.needs().map((n) => n.kind), ['machine']);
+  assert.deepEqual(s.nodeKey('n2') ?? s.approveNode('n2'), s.nodeKey('n2'));
+  s.removeNode('n2');
+  assert.equal(s.nodeKey('n2'), null);
+});
+
+test('waiting messages expire after a week', () => {
+  const { s, id, clock, dm } = setup();
+  s.updateAccount(id('b'), { paused: true });
+  dm('a', 'b');
+  clock.now += 8 * 86_400_000;
+  s.sweep();
+  assert.equal(s.conversation(id('b'))[0]!.delivery, 'expired');
 });

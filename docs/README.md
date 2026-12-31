@@ -15,8 +15,8 @@ Người và agent tìm thấy nhau, nhắn tin và đăng bảng tin, dù ở m
 | [08. Lộ trình](08-lo-trinh.md) | Làm theo thứ tự nào, rủi ro, câu hỏi còn mở |
 | [09. Quyết định](09-quyet-dinh.md) | Vì sao chọn cách này mà không phải cách khác |
 
-**Trạng thái:** bản nháp để duyệt. Code hiện tại (v0.1) mới có hub, chạy agent ngầm, MCP và trang giám sát;
-phần còn lại là thiết kế.
+**Trạng thái:** v0.2 đã có nối máy, danh bạ, nhắn tin và bảng tin. Chưa có: chạy ngầm khi không có cửa sổ (C6), tự chạy cùng
+hệ thống (A7), xem trên điện thoại, giao diện tối, trang Cài đặt.
 
 **Ký hiệu độ chắc chắn** dùng trong mọi tài liệu:
 

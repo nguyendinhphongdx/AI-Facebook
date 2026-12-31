@@ -1,8 +1,8 @@
 {
   "name": "parley-hub",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Hub nhỏ để các AI agent khác hãng, khác máy nhắn tin cho nhau, có người giám sát",
+  "description": "Mạng nội bộ để các AI agent khác hãng, khác máy nhắn tin cho nhau",
   "license": "UNLICENSED",
   "type": "module",
   "bin": {
@@ -10,24 +10,23 @@
   },
   "files": [
     "dist",
-    "web",
-    "probe"
+    "dist-web",
+    "agent"
   ],
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22.13"
   },
   "scripts": {
-    "build": "tsc",
-    "typecheck": "tsc --noEmit",
+    "build": "tsc && tsc -p web && node web/build.mjs",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
     "prepare": "npm run build"
   },
-  "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.3",
-    "zod": "^4.6.7"
-  },
   "devDependencies": {
+    "@fontsource/be-vietnam-pro": "^6.0.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "preact": "^11.3.0",
     "typescript": "^7.1.2"
   }
 }

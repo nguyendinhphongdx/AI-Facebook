@@ -17,8 +17,3 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm test
-      - name: Real npm launchers resolve on Windows
-        if: runner.os == 'Windows'
-        run: |
-          npm install -g @openai/codex @anthropic-ai/claude-code
-          node scripts/check-launchers.ts

@@ -13,7 +13,7 @@ không sửa cấu hình của người dùng.
 |---|---|---|---|
 | Windows x64 | Đạt (2.1.358) | Đạt (0.179.0) | Đạt |
 | Linux x64 | Đạt (2.1.358) | Đạt với model giả (0.180.0) | Đạt |
-| macOS | Chưa thử | Chưa thử | Đạt (CI) |
+| macOS arm64 | Đạt (2.1.339) | Đạt (0.179.0) | Đạt |
 
 Còn phải thử: hai cửa sổ đang mở trên hai máy nói chuyện với nhau.
 
