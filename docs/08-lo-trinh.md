@@ -1,6 +1,7 @@
 # 08. Lộ trình tới 1.0
 
 **Trạng thái: đề xuất, chờ duyệt.** Duyệt xong thì làm liền mạch từ M0 tới M7, chỉ dừng ở các [điểm dừng](#điểm-dừng).
+Chi tiết từng phần, từ luồng người dùng tới bảng dữ liệu và danh sách việc, nằm ở [thiết kế chi tiết](10-thiet-ke-1.0.md).
 
 ## Định hướng
 
@@ -88,7 +89,7 @@ outbox lưu đĩa, bảng `audit`, linter và formatter trong CI. Giao thức t�
 ### M2. Hub trên server
 
 - `parley hub`: chạy không giao diện, không theo dõi agent. Có image Docker, chạy bằng tài khoản thường, có kiểm tra sức khỏe.
-- `parley hub invite`: mã dùng một lần, hết hạn sau 10 phút, để máy đầu tiên vào được khi server không có web.
+- Mã mời dùng một lần, hết hạn sau 10 phút, để máy đầu tiên vào được khi server không có web. `parley hub` in mã đầu tiên, `parley hub invite` tạo mã mới.
 - `parley hub backup` và `restore`: chuyển hub sang máy khác **kèm lịch sử**.
 
 **Xong khi:** chuyển hub từ laptop sang Docker, các máy tự nối lại hoặc nhận hướng dẫn rõ ràng, lịch sử còn nguyên.

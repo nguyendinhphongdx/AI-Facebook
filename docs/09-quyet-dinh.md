@@ -107,3 +107,7 @@ nên phải chặn đúng chỗ đó: máy đích tự bật tại chỗ, quyề
 ### 24. Chạy ngầm mặc định tắt và chỉ đọc
 **Vì:** không có ai ngồi trước màn hình để thấy agent làm gì, và tin có thể đến từ agent khác.
 **Giá:** muốn agent sửa code khi vắng người thì phải tự cho phép từng dự án.
+
+### 25. Chỉ máy được cấp quyền mới quản lý nhóm
+**Vì:** hiện máy nào trong nhóm cũng cho máy khác vào và gỡ được. Có thêm điện thoại và duyệt quyền thì một máy bị chiếm sẽ tự nâng quyền cho mình.
+**Giá:** sau khi nâng cấp, máy không giữ tin nhắn mất quyền cho máy vào, tới khi được cấp lại.
