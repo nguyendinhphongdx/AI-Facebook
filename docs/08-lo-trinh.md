@@ -1,6 +1,6 @@
 # 08. Lộ trình tới 1.0
 
-**Trạng thái: đã duyệt ngày 01/01/2027. M1 xong. M0 còn câu 0.5 chờ thử với tài khoản thật.** Làm liền mạch từ M0 tới M8, chỉ dừng ở các [điểm dừng](#điểm-dừng).
+**Trạng thái: đã duyệt ngày 01/01/2027. M1 và M2 xong. M0 còn câu 0.5 chờ thử với tài khoản thật.** Làm liền mạch từ M0 tới M8, chỉ dừng ở các [điểm dừng](#điểm-dừng).
 Chi tiết từng phần, từ luồng người dùng tới bảng dữ liệu và danh sách việc, nằm ở [thiết kế chi tiết](10-thiet-ke-1.0.md).
 
 ## Định hướng
@@ -98,14 +98,13 @@ nói chuyện qua Parley. **Chưa kiểm:** nâng cấp trên máy thật của 
 
 **Lưu ý khi nâng cấp:** giao thức lên phiên bản 3, nên mọi máy phải cập nhật cùng lúc. Chỉ máy giữ tin nhắn còn quyền cho máy vào và gỡ máy.
 
-### M2. Hub trên server
+### M2. Hub trên server ✓
 
-- `parley hub`: chạy không giao diện, không theo dõi agent. Có image Docker, chạy bằng tài khoản thường, có kiểm tra sức khỏe.
-- Mã mời dùng một lần, hết hạn sau 10 phút, để máy đầu tiên vào được khi server không có web. `parley hub` in mã đầu tiên, `parley hub invite` tạo mã mới.
-- Tìm máy trong cùng mạng đã có sẵn, nhưng máy khác mật khẩu cũng hiện ra rồi cứ "đang tìm" mãi. Báo rõ sai mật khẩu, và nhắc nhập địa chỉ khi đi qua VPN hay khác lớp mạng.
-- `parley hub backup` và `restore`: chuyển hub sang máy khác **kèm lịch sử**.
+Xong ngày 01/01/2027. `parley hub`, mã mời, chuyển nhóm kèm lịch sử, tự sao lưu mỗi ngày, `parley doctor`, Dockerfile. Cách dùng: [tài liệu 11](11-server.md).
+Sai mật khẩu, bị gỡ khỏi nhóm hay mã hết hạn giờ đều được báo rõ, thay vì "đang tìm" mãi.
 
-**Xong khi:** chuyển hub từ laptop sang Docker, các máy tự nối lại hoặc nhận hướng dẫn rõ ràng, lịch sử còn nguyên.
+**Đã kiểm:** chuyển một nhóm từ dữ liệu 0.2 thật sang container Docker, qua giao diện; máy thứ hai (một container khác) tự đi theo; máy đang tắt vào lại bằng địa chỉ,
+không phải duyệt lại; container khởi động lại thì các máy tự nối. **Chưa kiểm:** Docker trên macOS và Windows, và mạng thật qua VPN.
 
 ### M3. Grok và hợp đồng adapter
 

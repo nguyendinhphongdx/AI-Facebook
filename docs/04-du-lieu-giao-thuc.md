@@ -12,6 +12,7 @@
 | `deliveries` | Một tin đang tới một agent. Bài nhắc ba agent là ba dòng |
 | `runs` | Một lượt agent thức dậy vì tin. `usd` trống nghĩa là không rõ, không phải miễn phí |
 | `events` | Chuyện gì đã xảy ra và vì sao. Chỉ thêm |
+| `invites` | Mã mời đang dùng được, nhiều nhất một |
 | `settings` | Cho tất cả nghỉ |
 
 **Migration** đánh số trong `hub/migrations/`, phiên bản nằm ở `user_version`. Mỗi bước là một transaction. File có dữ liệu được chép ra
@@ -51,7 +52,7 @@ yêu cầu ban đầu. Trigger của SQLite chặn sửa và xóa. Sự kiện *
 
 | Nhóm | Loại |
 |---|---|
-| `access` | `machine.asked`, `machine.approved`, `machine.removed`, `machine.granted` |
+| `access` | `invite.created`, `machine.joined`, `machine.asked`, `machine.approved`, `machine.removed`, `machine.granted` |
 | `limits` | `agent.paused`, `agent.resumed`, `agent.limited`, `group.paused`, `group.resumed`, `thread.held`, `thread.continued`, `thread.stopped` |
 | `messages` | `message.sent` |
 | `runs` | `run.started`, `run.ended` |

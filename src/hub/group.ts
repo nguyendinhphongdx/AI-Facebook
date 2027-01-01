@@ -36,6 +36,10 @@ export class Group {
     this.delivery.recover();
   }
 
+  /** A consistent copy, even while the group is in use. The file must not exist yet. */
+  copyTo(path: string): void {
+    this.db.run('VACUUM INTO ?', path);
+  }
   close(): void {
     this.db.close();
   }

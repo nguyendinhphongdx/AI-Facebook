@@ -4,13 +4,23 @@ import { homedir, hostname } from 'node:os';
 import { join } from 'node:path';
 import { writePrivate } from '../storage/private-file.ts';
 
+export interface HubPlace {
+  id: string;
+  name: string;
+  address?: string;
+  /** False from choosing it until being let in. Older files do not say, and were in. */
+  joined?: boolean;
+}
+
 export interface Config {
   id: string;
   name: string;
   /** Derived from the shared password, hex. Empty until the machine is set up. */
   groupKey: string;
   /** The machine that keeps the messages. `id` is empty while only its address is known. */
-  hub: { id: string; name: string; address?: string } | null;
+  hub: HubPlace | null;
+  /** This machine keeps the messages, but has handed them out for another one to take over. */
+  moving: boolean;
   /** This machine's own key, once the hub's person let it in. Hex. */
   deviceKey: string;
   /** Addresses typed by hand, for networks that block discovery. */
@@ -27,6 +37,7 @@ export function loadConfig(home: string): Config {
     name: hostname().replace(/\.local$/, ''),
     groupKey: '',
     hub: null,
+    moving: false,
     deviceKey: '',
     peers: [],
     token: randomBytes(32).toString('base64url'),

@@ -38,6 +38,10 @@ function limits(d: GroupEvent['detail']): string {
 function describe(e: GroupEvent): [typeof LaptopIcon, string] | null {
   const d = e.detail;
   switch (e.type) {
+    case 'invite.created':
+      return [KeyRoundIcon, d.canManage ? 'Bạn tạo mã mời có quyền quản lý nhóm' : 'Bạn tạo mã mời'];
+    case 'machine.joined':
+      return [CheckIcon, `${d.name} vào nhóm bằng mã mời${d.canManage ? ', được quản lý nhóm' : ''}`];
     case 'machine.asked':
       return [LaptopIcon, `Máy ${d.name} xin vào nhóm`];
     case 'machine.approved':

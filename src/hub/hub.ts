@@ -2,12 +2,19 @@ import { type Contract, contract, type Input, isMethod, type Method, type Output
 import { isPublic, PublicError } from '../protocol/errors.ts';
 import { type Account, type Actor, HUMAN, type Message, type Scope, toolName } from '../protocol/model.ts';
 import type { Rpc } from '../protocol/rpc.ts';
+import { inviteKey, newInviteCode } from '../protocol/secure.ts';
 import type { Group } from './group.ts';
 
 const SWEEP_MS = 30_000;
 const DELIVER_TIMEOUT_MS = 45_000;
 /** Agents wait inside a tool call, which their tools end after a minute. */
 const MAX_WAIT_MS = 50_000;
+
+/** What the hub cannot know from its own data. */
+export interface About {
+  addresses(): string[];
+  lastBackup(): number | null;
+}
 
 interface Caller {
   nodeId: string;
@@ -26,12 +33,17 @@ export class Hub {
   private readonly timer: NodeJS.Timeout;
   private changing = false;
   private stopped = false;
-  /** Set by the daemon: hand a waiting machine its key, or turn it away. */
+  /** The data is on its way to another machine. What changed here now would be lost there. */
+  frozen = false;
+  /** Set by the host: hand a waiting machine its key, or turn it away. */
   onDecided: (nodeId: string, key: Buffer | null) => void = () => {};
+  private readonly about: About;
 
-  constructor(group: Group) {
+  constructor(group: Group, about: About = { addresses: () => [], lastBackup: () => null }) {
     this.group = group;
+    this.about = about;
     this.timer = setInterval(() => {
+      if (this.frozen) return;
       this.group.delivery.sweep();
       this.pumpAll();
     }, SWEEP_MS);
@@ -42,6 +54,12 @@ export class Hub {
     this.stopped = true;
     for (const rpc of this.rpcs.values()) rpc.close();
     this.group.close();
+  }
+
+  /** Tell every other machine where the messages are kept from now on. Each hangs up as soon as it has heard. */
+  async announceMove(to: { id: string; name: string; address: string }, except: string): Promise<void> {
+    const others = [...this.rpcs].filter(([id]) => id !== except);
+    await Promise.allSettled(others.map(([, rpc]) => rpc.call('moved', to, 2000)));
   }
 
   isConnected(nodeId: string): boolean {
@@ -95,6 +113,9 @@ export class Hub {
         'not_allowed',
         'Máy này chưa được cấp quyền làm việc đó. Cấp quyền ở trang Máy, trên máy đang giữ tin nhắn.',
       );
+    }
+    if (this.frozen && !reads) {
+      throw new PublicError('moving', 'Tin nhắn của nhóm đang được chuyển sang máy khác. Thử lại sau khi chuyển xong.');
     }
     const output = await (this.handlers[method] as Handlers[M])(input, caller);
     if (!reads) this.changed();
@@ -168,6 +189,7 @@ export class Hub {
         .machines()
         .filter((m) => m.approved)
         .map((m) => ({ ...m, online: this.rpcs.has(m.id) })),
+      lastBackup: this.about.lastBackup(),
       can: [...can],
     }),
     'conversations.get': ({ account }) => this.group.views.conversation(account),
@@ -188,6 +210,11 @@ export class Hub {
     'group.pause': ({ on }, { person }) => this.group.supervision.pauseGroup(on, person),
     'accounts.pause': ({ id, on }, { person }) => this.group.supervision.pause(id, on, person),
     'accounts.update': ({ id, ...set }, { person }) => this.group.supervision.limit(id, set, person),
+    'invites.create': ({ canManage }, { person }) => {
+      const code = newInviteCode();
+      const expiresAt = this.group.membership.invite(inviteKey(code), canManage ?? false, person);
+      return { code, expiresAt, addresses: this.about.addresses() };
+    },
     'nodes.approve': ({ id }, { person }) => this.onDecided(id, this.group.membership.approve(id, person)),
     'nodes.remove': ({ id }, { person }) => {
       this.group.membership.remove(id, person);
@@ -216,6 +243,7 @@ export class Hub {
   }
 
   private pumpAll(): void {
+    if (this.frozen) return;
     for (const a of this.group.views.accounts()) if (a.status === 'idle') void this.pump(a);
   }
 

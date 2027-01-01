@@ -26,7 +26,7 @@ import { Button } from './ui/button.tsx';
 import { cn } from './ui/cn.ts';
 import { Input } from './ui/input.tsx';
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from './ui/sheet.tsx';
-import { Welcome } from './welcome.tsx';
+import { isStuck, Welcome } from './welcome.tsx';
 
 function useRoute(): string[] {
   const read = () => location.hash.replace(/^#\/?/, '').split('/');
@@ -136,7 +136,7 @@ function App() {
   if (!state) return <Center>{error || 'Đang mở Parley…'}</Center>;
   const [view, id] = route;
   const again = view === 'chon-may';
-  if (setup || !state.hub || state.join === 'waiting' || state.join === 'refused' || again) {
+  if (setup || !state.hub || isStuck(state.join) || again) {
     return (
       <Welcome
         state={state}
@@ -152,6 +152,10 @@ function App() {
   const trouble =
     error ||
     (state.join === 'version' ? `${state.hub.name} đang chạy phiên bản Parley khác. Hãy cập nhật cả hai máy.` : '') ||
+    (state.join === 'removed'
+      ? `${state.hub.name} không còn nhận máy này: nó đã bị gỡ khỏi nhóm, hoặc tin nhắn đã chuyển đi nơi khác. Vào lại bằng mã mời.`
+      : '') ||
+    (state.moving ? 'Tin nhắn đang được chuyển sang máy khác, nên chưa gửi được tin mới. Làm tiếp ở trang Máy.' : '') ||
     (!state.group ? `Mất nối với ${state.hub.name}. Kiểm tra Parley đang mở trên máy đó.` : '');
   if (!group)
     return (
@@ -208,8 +212,8 @@ function App() {
         {trouble && (
           <Banner>
             {trouble}{' '}
-            <a className="underline" href="#/chon-may">
-              Chọn máy khác
+            <a className="underline" href={state.moving ? '#/may' : '#/chon-may'}>
+              {state.moving ? 'Xem' : 'Chọn máy khác'}
             </a>
           </Banner>
         )}

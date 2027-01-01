@@ -98,6 +98,8 @@ export interface GroupState {
   nodes: (Machine & { online: boolean })[];
   /** The newest message each agent sent to the person, to tell what is unread. */
   latest: Record<string, number>;
+  /** When the data was last copied, on the machine that keeps it. */
+  lastBackup: number | null;
   /** What the machine that asks may do. */
   can: Scope[];
 }

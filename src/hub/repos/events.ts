@@ -18,7 +18,7 @@ interface Row {
 
 /** Every kind of event, by topic. The names are kept forever, so they may be added to but not changed. */
 const TOPICS = {
-  access: ['machine.asked', 'machine.approved', 'machine.removed', 'machine.granted'],
+  access: ['invite.created', 'machine.joined', 'machine.asked', 'machine.approved', 'machine.removed', 'machine.granted'],
   limits: [
     'agent.paused',
     'agent.resumed',

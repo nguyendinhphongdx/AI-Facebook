@@ -17,12 +17,14 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "build": "tsc && tsc -p web && tsc -p scripts && tsc -p test && node web/build.mjs",
-    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
+    "build": "npm run types && npm run bundle",
+    "types": "tsc --noEmit && tsc -p web && tsc -p scripts && tsc -p test",
+    "bundle": "tsc && node web/build.mjs",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-timeout=60000 test/*.test.ts",
     "check": "biome check",
     "fix": "biome check --write",
     "probe": "node --disable-warning=ExperimentalWarning scripts/probe/run.ts",
-    "prepare": "npm run build"
+    "prepare": "npm run bundle"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

@@ -4,7 +4,8 @@
 
 ```
 src/
-  cli.ts            Đọc lệnh, khởi động
+  cli.ts            Đọc lệnh, rồi gọi commands/
+  commands/         Mỗi lệnh một file: start, stop, hub, doctor
   platform.ts       Khác biệt giữa macOS, Windows, Linux
   protocol/         Điều mọi bên phải hiểu giống nhau
     model.ts        Kiểu dữ liệu chung
@@ -19,7 +20,7 @@ src/
     services/       Việc hub làm, mỗi việc trong một transaction
     repos/          Mọi SQL
     migrations/     Đánh số, chỉ đi tới
-  node/             Kết nối và ghép máy (daemon), tìm máy, agent trên máy (agents), sổ bền (journal)
+  node/             Mỗi máy đều có: kết nối và ghép máy (daemon), tìm máy, phần riêng của máy giữ tin nhắn (host), agent trên máy (agents), sổ bền (journal)
   adapters/
     adapter.ts      Hợp đồng của một công cụ
     registry.ts     Nơi duy nhất liệt kê công cụ

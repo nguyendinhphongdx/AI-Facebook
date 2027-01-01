@@ -115,4 +115,4 @@ export class Agents {
   }
 }
 
-const isLost = (e: unknown): boolean => isPublic(e, 'offline', 'timeout');
+const isLost = (e: unknown): boolean => isPublic(e, 'offline', 'timeout', 'moving');

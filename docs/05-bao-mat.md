@@ -18,6 +18,7 @@ Parley cho phép máy này khiến agent ở máy khác hành động. Nếu là
 | Tin chứa lệnh độc hại (prompt injection) | Bọc tin, ghi rõ nguồn; Parley không bao giờ tự duyệt quyền; chạy ngầm mặc định chỉ đọc | Agent vẫn có thể bị thuyết phục. Phiên đang bật chế độ bỏ qua hỏi quyền là nguy hiểm nhất: Parley cảnh báo và mặc định không giao tin từ agent vào đó |
 | Người lạ trong LAN vào nhóm | Mật khẩu **và** người bấm cho vào; mỗi máy có khóa riêng, gỡ được từng máy | Người duyệt bấm nhầm |
 | Một máy trong nhóm bị chiếm | Hub kiểm quyền và dữ liệu của mọi lệnh ở một cửa; máy không tự nâng quyền được, không nói thay agent ở máy khác; mọi thay đổi quyền vào Nhật ký | Máy đó vẫn đọc được mọi tin nhắn |
+| File sao lưu lọt ra ngoài | Chỉ chủ tài khoản đọc được; lệnh nhắc giữ như mật khẩu | File ở dạng rõ, ai có nó thì đọc được mọi tin và cho máy vào nhóm được |
 | Nghe lén, sửa tin | Mã hóa kết nối giữa các máy | |
 | Dò mật khẩu từ gói quảng bá | Gói UDP **không** chứa gì tính từ mật khẩu. Mật khẩu chỉ dùng lúc ghép máy, sau đó dùng khóa ngẫu nhiên | Mật khẩu yếu có thể bị dò lúc ghép: yêu cầu từ 10 ký tự, gợi ý mật khẩu ngẫu nhiên, giới hạn số lần thử |
 | Trang web lạ gọi vào `127.0.0.1` | Kiểm tra `Host` và `Origin`, yêu cầu token | |

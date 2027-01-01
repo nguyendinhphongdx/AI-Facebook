@@ -17,4 +17,5 @@ export const LIMITS = {
   deliveryAttempts: 3,
   activityLength: 80,
   askingLength: 600,
+  inviteMs: 10 * 60_000,
 };

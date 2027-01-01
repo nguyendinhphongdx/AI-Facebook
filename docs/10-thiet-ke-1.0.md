@@ -85,7 +85,7 @@ mỗi mốc một migration.
 | `runs` | **Mới.** `id`, `delivery_id`, `account_id`, `task_id`, `session_id`, `head_before`, `head_after`, `mode` (`window`, `headless`), `status`, `started_at`, `ended_at`, `usd` (trống là không rõ), `error` |
 | `approvals` | **Mới.** `id`, `account_id`, `node_id`, `tool`, `body`, `body_length`, `digest`, `status`, `expires_at`, `decided_by`, `decided_at` |
 | `devices` | **Mới.** `id`, `member_id`, `name`, `token_hash`, `can_send`, `can_approve`, `approved`, `created_at`, `last_seen` |
-| `invites` | **Mới.** `code_hash`, `kind` (`node`, `device`), `expires_at`, `used_at`, `attempts` |
+| `invites` | **Đã có từ M2**, cho máy. M7 thêm loại cho điện thoại |
 | `tasks` | **Mới.** `id`, `number`, `parent_id`, `root_id`, `title`, `brief`, `done_when`, `from_id`, `to_id`, `status`, `result`, `branch`, `link`, `turn_cap`, `usd_cap`, `created_at`, `updated_at` |
 | `delegations` | **Mới.** `from_id`, `to_id`, `turn_cap`, `created_by`, `created_at` |
 | `events` | **Mới.** `seq`, `id`, `at`, `type`, `actor_kind`, `actor_id`, `task_id`, `run_id`, `cause_id`, `target`, `detail` |

@@ -1,6 +1,7 @@
-import { LaptopIcon, LoaderIcon } from 'lucide-react';
+import { LaptopIcon, LoaderIcon, ServerIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { api, type State, type ToolState } from './api.ts';
+import { COMMAND, Command, InviteForm } from './invite.tsx';
 import { useAct } from './lib.tsx';
 import { Button } from './ui/button.tsx';
 import { Checkbox } from './ui/checkbox.tsx';
@@ -25,9 +26,25 @@ function Step({ n, title, note, children }: { n: number; title: string; note: Re
   );
 }
 
+/** States in which only the person can go on. */
+export const isStuck = (join: State['join']) => ['waiting', 'refused', 'wrongPassword', 'noPassword'].includes(join);
+
 export function Welcome({ state, again, done }: { state: State; again: boolean; done: () => void }) {
-  if (!state.hasPassword) return <Password state={state} />;
-  if (!state.hub || state.join === 'refused' || again) return <ChooseHub state={state} chosen={done} />;
+  const [invited, setInvited] = useState(false);
+  if (invited) return <Invited state={state} back={() => setInvited(false)} done={done} />;
+  const haveCode = (
+    <Button type="button" variant="link" className="h-auto self-start p-0" onClick={() => setInvited(true)}>
+      Tôi có mã mời
+    </Button>
+  );
+  if (!state.isSetUp || (state.join === 'wrongPassword' && !again)) return <Password state={state}>{haveCode}</Password>;
+  if (!state.hub || state.join === 'refused' || state.join === 'noPassword' || again) {
+    return (
+      <ChooseHub state={state} chosen={done}>
+        {haveCode}
+      </ChooseHub>
+    );
+  }
   if (state.join === 'waiting') {
     return (
       <Step
@@ -50,7 +67,42 @@ export function Welcome({ state, again, done }: { state: State; again: boolean; 
   return <Invite done={done} />;
 }
 
-function Password({ state }: { state: State }) {
+function Invited({ state, back, done }: { state: State; back: () => void; done: () => void }) {
+  const [name, setName] = useState(state.name);
+  return (
+    <Step
+      n={2}
+      title="Vào nhóm bằng mã mời"
+      note={
+        <>
+          Lấy mã ở một máy đã trong nhóm: vào Máy, bấm Thêm máy. Trên server giữ tin nhắn, chạy{' '}
+          <code className="font-mono">parley hub invite</code>.
+        </>
+      }
+    >
+      <div className="flex flex-col gap-2">
+        <label htmlFor="invited-name" className="font-medium">
+          Tên máy này
+        </label>
+        <Input id="invited-name" value={name} required onChange={(e) => setName(e.target.value)} />
+      </div>
+      <InviteForm
+        name={name}
+        action="Vào nhóm"
+        done={() => {
+          back();
+          done();
+        }}
+      />
+      <Button variant="ghost" className="-ml-3 self-start" onClick={back}>
+        Quay lại
+      </Button>
+    </Step>
+  );
+}
+
+function Password({ state, children }: { state: State; children: ReactNode }) {
+  const wrong = state.join === 'wrongPassword';
   const [name, setName] = useState(state.name);
   const [password, setPassword] = useState('');
   const [peek, setPeek] = useState(false);
@@ -58,8 +110,12 @@ function Password({ state }: { state: State }) {
   return (
     <Step
       n={1}
-      title="Nối các máy của bạn"
-      note="Đặt một mật khẩu chung. Máy nào dùng cùng mật khẩu sẽ tìm thấy nhau, và agent trên các máy đó nhắn được cho nhau."
+      title={wrong ? 'Mật khẩu chung chưa đúng' : 'Nối các máy của bạn'}
+      note={
+        wrong
+          ? `${state.hub?.name} dùng mật khẩu khác. Nhập lại đúng mật khẩu chung của nhóm đó.`
+          : 'Đặt một mật khẩu chung. Máy nào dùng cùng mật khẩu sẽ tìm thấy nhau, và agent trên các máy đó nhắn được cho nhau.'
+      }
     >
       <form className="flex flex-col gap-5" onSubmit={act.on(() => api('setup.group', { name, password }))}>
         <div className="flex flex-col gap-2">
@@ -93,11 +149,12 @@ function Password({ state }: { state: State }) {
           Tiếp tục
         </Button>
       </form>
+      {children}
     </Step>
   );
 }
 
-function ChooseHub({ state, chosen }: { state: State; chosen: () => void }) {
+function ChooseHub({ state, chosen, children }: { state: State; chosen: () => void; children: ReactNode }) {
   const hubs = state.peers.filter((p) => p.isHub);
   const others = state.peers.filter((p) => !p.isHub);
   const [choice, setChoice] = useState<string | null>(null);
@@ -105,7 +162,7 @@ function ChooseHub({ state, chosen }: { state: State; chosen: () => void }) {
   const act = useAct();
   // Joining a group that exists is what a second machine nearly always wants.
   const picked = choice ?? hubs[0]?.id ?? 'self';
-  const option = (id: string, name: string, line: string) => (
+  const option = (id: string, name: string, line: string, Icon = id === 'server' ? ServerIcon : LaptopIcon) => (
     <label
       key={id}
       className={cn(
@@ -113,7 +170,7 @@ function ChooseHub({ state, chosen }: { state: State; chosen: () => void }) {
         picked === id && 'border-primary ring-primary ring-1',
       )}
     >
-      <LaptopIcon className="text-muted-foreground size-5 shrink-0" />
+      <Icon className="text-muted-foreground size-5 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <span className="block font-medium">{name}</span>
         <span className="text-muted-foreground">{line}</span>
@@ -128,25 +185,38 @@ function ChooseHub({ state, chosen }: { state: State; chosen: () => void }) {
       note={
         state.join === 'refused'
           ? 'Máy kia đã từ chối. Bạn có thể xin lại hoặc chọn máy khác.'
-          : 'Chỉ một máy trong nhóm giữ tin nhắn. Nên chọn máy hay bật nhất: khi nó tắt, các agent chưa nhắn được cho nhau.'
+          : state.join === 'noPassword'
+            ? `${state.hub?.name} không nhận mật khẩu, hoặc đã có quá nhiều lần nhập sai. Hãy vào bằng mã mời.`
+            : 'Chỉ một máy trong nhóm giữ tin nhắn. Nên chọn máy hay bật nhất: khi nó tắt, các agent chưa nhắn được cho nhau.'
       }
     >
       <fieldset className="flex flex-col gap-2">
         <legend className="sr-only">Máy giữ tin nhắn</legend>
         {hubs.map((p) => option(p.id, p.name, `${p.os}, đang giữ tin nhắn cho nhóm`))}
         {option('self', state.name, hubs.length ? 'Máy này, tạo nhóm riêng' : 'Máy này')}
+        {option('server', 'Một server luôn bật', 'Chạy Parley trên server trước, rồi nhập địa chỉ và mã mời.')}
       </fieldset>
-      {act.error}
-      <Button
-        className="self-start"
-        disabled={act.busy}
-        onClick={act.on(async () => {
-          await api('setup.hub', picked === 'self' ? { self: true } : { id: picked });
-          chosen();
-        })}
-      >
-        {picked === 'self' ? 'Dùng máy này' : `Vào nhóm của ${hubs.find((p) => p.id === picked)?.name ?? 'máy đã chọn'}`}
-      </Button>
+      {picked === 'server' ? (
+        <div className="flex flex-col gap-4 border-t pt-5">
+          <p>Chạy trên server, lệnh này in ra mã mời:</p>
+          <Command>{`${COMMAND} hub`}</Command>
+          <InviteForm action="Nối với server" done={chosen} />
+        </div>
+      ) : (
+        <>
+          {act.error}
+          <Button
+            className="self-start"
+            disabled={act.busy}
+            onClick={act.on(async () => {
+              await api('setup.hub', picked === 'self' ? { self: true } : { id: picked });
+              chosen();
+            })}
+          >
+            {picked === 'self' ? 'Dùng máy này' : `Vào nhóm của ${hubs.find((p) => p.id === picked)?.name ?? 'máy đã chọn'}`}
+          </Button>
+        </>
+      )}
       <form
         className="flex flex-col gap-2 border-t pt-5"
         onSubmit={act.on(async () => {
@@ -168,6 +238,7 @@ function ChooseHub({ state, chosen }: { state: State; chosen: () => void }) {
           </Button>
         </div>
       </form>
+      {children}
     </Step>
   );
 }

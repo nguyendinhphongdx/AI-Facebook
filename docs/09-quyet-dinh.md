@@ -81,7 +81,7 @@ thường không thấy `claude` và `codex`.
 
 ## Cho 1.0
 
-Các mục dưới đây đã duyệt cùng [lộ trình](08-lo-trinh.md). Mục 20, 25, 28, 33 và 34 đã có trong code.
+Các mục dưới đây đã duyệt cùng [lộ trình](08-lo-trinh.md). Mục 20, 21, 25, 28 và 33 đến 37 đã có trong code.
 
 ### 19. Mã nguồn mở, Apache-2.0
 **Vì:** Parley sửa cấu hình và đánh thức agent trên máy người dùng, nên họ cần đọc được code. Apache-2.0 có điều khoản bằng sáng chế, hợp với công ty.
@@ -149,3 +149,17 @@ Với Grok phải thêm `use_leader = true` vào cấu hình của người dùn
 
 ### 34. Linter và formatter là Biome
 **Vì:** một gói, một file cấu hình, nhanh. **Giá:** một lần đổi định dạng toàn bộ code, nên `git blame` cũ dừng ở commit "Format with Biome".
+
+### 35. Mã mời là khóa của một kết nối TLS, không phải mật khẩu gửi đi
+**Vì:** máy mới và hub dùng mã (qua scrypt) làm khóa chia sẻ sẵn, nên mã không đi qua mạng, và người giả làm server không học được gì để dùng lại kịp trong 10 phút.
+Mỗi lúc chỉ có một mã sống; dùng xong là bỏ. Mã do server in ra cho quyền quản lý, vì ai chạy được lệnh trên server thì đã có toàn bộ dữ liệu. Mã tạo trên trang thì không.
+**Giá:** có mã là vào được ngay, không ai duyệt. Vì vậy chỉ máy có quyền quản lý mới tạo được mã.
+
+### 36. Chuyển hub là "đóng băng rồi xuất", và máy mới mang danh tính mới
+**Vì:** máy cũ thôi nhận tin trước khi xuất, nên không bao giờ có hai bản cùng nhận tin. Máy mới là một máy khác, nhờ vậy agent và tin nhắn vẫn gắn đúng với laptop cũ.
+Các máy đang nối được máy cũ báo chỗ mới; khóa của chúng nằm trong dữ liệu đã chuyển nên không phải vào lại.
+**Giá:** trong lúc chuyển không ai nhắn được. Tin của agent chờ trên máy của chúng.
+
+### 37. Khóa đoán sai chỉ áp cho mật khẩu và mã mời
+**Vì:** sau Docker hay router, nhiều máy có chung một địa chỉ. Khóa cả địa chỉ thì một máy nhập sai mật khẩu làm các máy khác mất nối. Khóa riêng của máy là 256 bit, không cần chống đoán.
+**Giá:** một địa chỉ vẫn thử được khóa của máy không giới hạn, nhưng không có ý nghĩa gì.

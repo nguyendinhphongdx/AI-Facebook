@@ -222,6 +222,7 @@ test('only the machine that keeps the messages starts with the right to manage',
   g.membership.approve('n2', PERSON);
   assert.deepEqual(can('n2'), ['agent', 'node', 'send', 'view']);
   assert.throws(() => g.membership.grant('n1', { canManage: false }, PERSON), code('hub'));
+  assert.throws(() => g.membership.grant('n2', { canManage: false }, { ...PERSON, via: 'n2' }), code('self'));
   assert.throws(() => g.membership.remove('n1', { ...PERSON, via: 'n2' }), code('hub'));
 });
 

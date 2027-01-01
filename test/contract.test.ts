@@ -54,6 +54,7 @@ const INPUT: Record<Method, object> = {
   'group.pause': { on: true },
   'accounts.pause': { id: 'x', on: true },
   'accounts.update': { id: 'x' },
+  'invites.create': {},
   'nodes.approve': { id: 'x' },
   'nodes.remove': { id: 'x' },
   'nodes.grant': { id: 'x' },

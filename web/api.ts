@@ -1,6 +1,6 @@
 import type { ToolState } from '../src/adapters/adapter.ts';
 import type { PageState as State, SystemState } from '../src/local/page.ts';
-import type { Input, Method, Output } from '../src/protocol/contract.ts';
+import type { Input, Invite, Method, Output } from '../src/protocol/contract.ts';
 import type {
   Account,
   EventTopic,
@@ -12,7 +12,7 @@ import type {
   Scope,
 } from '../src/protocol/model.ts';
 
-export type { Account, EventTopic, Group, GroupEvent, Machine, Message, Need, Scope, State, SystemState, ToolState };
+export type { Account, EventTopic, Group, GroupEvent, Invite, Machine, Message, Need, Scope, State, SystemState, ToolState };
 
 /** What concerns this machine alone. */
 export async function api<T = unknown>(method: string, params: object = {}): Promise<T> {

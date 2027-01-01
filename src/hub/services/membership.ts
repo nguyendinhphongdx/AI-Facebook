@@ -7,6 +7,9 @@ import { LIMITS } from '../policy/limits.ts';
 import { scopesOf } from '../policy/permissions.ts';
 import type { Repos } from '../repos/index.ts';
 
+/** There is only ever one. */
+const INVITE = 'invite';
+
 /** Which machines are in the group, what may be done from them, and which agents they have open. */
 export class Membership {
   private readonly db: Db;
@@ -52,6 +55,43 @@ export class Membership {
       return key;
     });
   }
+  /** Ends the invitation before it, so that only the newest code works. */
+  invite(key: Buffer, canManage: boolean, by: Actor): number {
+    return this.db.transaction(() => {
+      const expiresAt = this.db.now() + LIMITS.inviteMs;
+      this.repos.invites.set(key, canManage, expiresAt);
+      this.repos.events.add({ type: 'invite.created', actor: by, target: INVITE, detail: { canManage } });
+      return expiresAt;
+    });
+  }
+  inviteKey(): Buffer | null {
+    return this.repos.invites.current()?.key ?? null;
+  }
+  /** A machine that proved it has the code. Returns its own key, or null when the code was used a moment ago. */
+  joinInvited(id: string, name: string, os: string): Buffer | null {
+    if (id === this.self) return null;
+    return this.db.transaction(() => {
+      const invite = this.repos.invites.current();
+      if (!invite) return null;
+      this.repos.invites.clear();
+      const key = randomBytes(32);
+      this.repos.machines.putWaiting(id, name, os);
+      this.repos.machines.letIn(id, key);
+      this.repos.machines.grant(id, { canSend: true, canApprove: invite.canManage, canManage: invite.canManage });
+      this.repos.events.add({
+        type: 'machine.joined',
+        actor: { kind: 'system', id: 'hub', via: id },
+        target: id,
+        cause: this.repos.events.idOf('invite.created', INVITE),
+        detail: { name, canManage: invite.canManage },
+      });
+      return key;
+    });
+  }
+  /** Whether anyone can manage the group from a machine other than this one. */
+  hasManagerElsewhere(): boolean {
+    return this.repos.machines.list().some((m) => m.id !== this.self && m.canManage && !!this.repos.machines.key(m.id));
+  }
   remove(id: string, by: Actor): void {
     if (id === by.via) throw new PublicError('self', 'Không thể gỡ chính máy này từ đây.');
     if (id === this.self) throw new PublicError('hub', 'Không thể gỡ máy đang giữ tin nhắn.');
@@ -63,6 +103,7 @@ export class Membership {
   }
   grant(id: string, change: Partial<MachineGrants>, by: Actor): void {
     if (id === this.self) throw new PublicError('hub', 'Máy giữ tin nhắn luôn có đủ quyền.');
+    if (id === by.via) throw new PublicError('self', 'Không đổi được quyền của chính máy này. Làm việc đó từ một máy khác.');
     this.db.transaction(() => {
       const m = this.machine(id);
       if (!m.approved) throw new PublicError('unknown_machine', 'Hãy cho máy này vào nhóm trước.');

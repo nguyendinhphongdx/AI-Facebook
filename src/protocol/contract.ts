@@ -56,6 +56,12 @@ export interface SentMessage {
   status: string;
   reply: string | null;
 }
+export interface Invite {
+  code: string;
+  expiresAt: number;
+  /** Where the machine that keeps the messages can be reached, as far as it knows itself. */
+  addresses: string[];
+}
 export interface ReadPost {
   from: string;
   at: string;
@@ -116,6 +122,8 @@ export const contract = {
   'accounts.update': command('manage', object({ id, cap: optional(integer(0, 100_000)), allowAgents: optional(boolean) }), {
     ownAgent: true,
   }),
+  /** A code that lets one machine in, without waiting for an answer. Making one ends the one before. */
+  'invites.create': returns<Invite>().command('manage', object({ canManage: optional(boolean) })),
   'nodes.approve': command('manage', object({ id })),
   'nodes.remove': command('manage', object({ id })),
   'nodes.grant': command(
@@ -141,6 +149,9 @@ const delivery = object({
   text,
   expectsReply: boolean,
 });
+
+/** Where the messages went, told by the machine that kept them so far. */
+export const movedSchema = object({ id, name: string({ min: 1, max: 200 }), address: string({ min: 1, max: 200 }) });
 
 /** How two machines introduce themselves, before either trusts the other. */
 export const helloSchema = object({

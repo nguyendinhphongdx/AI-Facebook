@@ -30,8 +30,7 @@ async function until<T>(what: string, fn: () => T | Promise<T>, ms = 15_000): Pr
 const asShown = (said: string) =>
   `<task-notification>\n<summary>Stop hook feedback</summary>\n</task-notification>\n<system-reminder>\nStop hook blocking error from command "Stop": ${said}\n</system-reminder>`;
 
-async function machine(udpPort: number | null = null) {
-  const home = mkdtempSync(join(tmpdir(), 'parley-'));
+async function machine(udpPort: number | null = null, home = mkdtempSync(join(tmpdir(), 'parley-'))) {
   const daemon = new Daemon({ home, peerPort: 0, udpPort, watchWindows: false });
   new Scripts(home).refresh();
   const server = createLocalServer(daemon);
@@ -39,10 +38,16 @@ async function machine(udpPort: number | null = null) {
   const port = (server.address() as AddressInfo).port;
   writeFileSync(join(home, 'local.json'), JSON.stringify({ port, token: daemon.config.token }));
   await daemon.start();
-  cleanup.push(() => {
+  let running = true;
+  const stop = () => {
+    if (!running) return;
+    running = false;
     daemon.stop();
     server.closeAllConnections();
     server.close();
+  };
+  cleanup.push(() => {
+    stop();
     rmSync(home, { recursive: true, force: true, maxRetries: 10 });
   });
   const api = async (method: string, params: object = {}) => {
@@ -81,7 +86,7 @@ async function machine(udpPort: number | null = null) {
       }
     })();
   };
-  return { daemon, home, port, api, hook, window };
+  return { daemon, home, port, api, hook, window, stop };
 }
 type M = Awaited<ReturnType<typeof machine>>;
 
@@ -182,7 +187,9 @@ test('a wrong password gets nowhere', async () => {
   await bad.api('setup.hub', { address: `127.0.0.1:${hub.daemon.peerPort}` });
   await sleep(1500);
   assert.deepEqual((await hub.api('state')).group.needs, []);
-  assert.equal((await bad.api('state')).join, 'searching');
+  assert.equal((await bad.api('state')).join, 'wrongPassword');
+  await bad.api('setup.group', { name: 'Lạ', password: PASSWORD });
+  await until('the right one to work', async () => (await bad.api('state')).join === 'waiting');
 });
 
 test('a removed machine loses access and must ask again', async () => {

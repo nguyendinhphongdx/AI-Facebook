@@ -23,7 +23,7 @@ export class Views {
     this.repos = repos;
   }
 
-  group(): Omit<GroupState, 'nodes' | 'can'> {
+  group(): Omit<GroupState, 'nodes' | 'can' | 'lastBackup'> {
     return {
       pausedAll: this.repos.settings.paused,
       accounts: this.accounts(),

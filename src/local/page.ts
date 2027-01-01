@@ -29,6 +29,7 @@ interface LocalCommand {
 const local = <In>(input: Schema<In>, run: (input: In) => unknown): LocalCommand => ({ input, run: run as LocalCommand['run'] });
 const nothing = object({});
 const address = string({ max: 200 });
+const path = string({ min: 1, max: 4096 });
 
 /**
  * What the page on this machine may ask. The first kind concerns this machine
@@ -47,6 +48,10 @@ export function createPageApi(daemon: Daemon, system?: System): (method: string,
     'setup.hub': local(object({ self: optional(boolean), id: optional(string()), address: optional(address) }), (p) =>
       daemon.chooseHub(p),
     ),
+    'setup.invite': local(object({ name: optional(string()), address, code: string({ max: 50 }) }), (p) => daemon.joinInvited(p)),
+    'hub.backup': local(object({ file: path }), (p) => daemon.exportTo(p.file)),
+    'hub.move': local(object({ file: path }), (p) => daemon.exportTo(p.file, true)),
+    'hub.resume': local(nothing, () => daemon.cancelMove()),
     'setup.peer': local(object({ address }), (p) => daemon.addPeer(p.address)),
     'setup.tool': local(object({ tool: string(), on: boolean }), ({ tool, on }) =>
       on ? adapter(tool).installer.connect() : adapter(tool).installer.disconnect(),

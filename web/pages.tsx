@@ -2,6 +2,7 @@ import { CheckIcon, LaptopIcon, MessagesSquareIcon, PlusIcon, SparklesIcon, Thum
 import { type ReactNode, useEffect, useState } from 'react';
 import { api, hub, type Machine, type Message, type Need, type SystemState, type ToolState } from './api.ts';
 import { Compose, ReadOnly } from './chat.tsx';
+import { COMMAND, Command, InviteForm, NewInvite } from './invite.tsx';
 import { AgentAvatar, ago, type Ctx, MyAvatar, nameOf, Rich, statusOf, toolName, useAct } from './lib.tsx';
 import { Page } from './page.tsx';
 import { Button } from './ui/button.tsx';
@@ -346,11 +347,37 @@ export function Machines({ c }: { c: Ctx }) {
                 <Startup />
               </>
             )}
-            {n.id !== c.state.hub?.id && c.can('manage') && <Grants n={n} />}
+            {n.id === c.state.hub?.id && <Keeping c={c} />}
+            {n.id !== c.state.hub?.id && n.id !== c.state.id && c.can('manage') && <Grants n={n} />}
           </section>
         );
       })}
     </Page>
+  );
+}
+
+/** About the data, on the machine that has it. */
+function Keeping({ c }: { c: Ctx }) {
+  const { lastBackup } = c.group;
+  return (
+    <div className="bg-muted/50 flex flex-col gap-3 rounded-b-lg border-t px-4 py-3">
+      <p>
+        {lastBackup ? `Sao lưu gần nhất ${ago(lastBackup)}` : 'Chưa sao lưu lần nào'}
+        <span className="text-muted-foreground block">Tự sao lưu mỗi ngày trên máy này, giữ 7 bản.</span>
+      </p>
+      {c.state.moving && (
+        <div className="flex flex-col gap-3 border-t pt-3">
+          <p>
+            <span className="font-medium">Chuyển sang máy mới</span>
+            <span className="text-muted-foreground block">
+              Khôi phục file đã xuất trên máy mới, chạy <code className="font-mono">parley hub</code> ở đó, rồi nhập địa chỉ và mã
+              nó in ra. Các máy đang bật sẽ tự đi theo.
+            </span>
+          </p>
+          <InviteForm action="Chuyển" done={() => {}} />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -486,8 +513,6 @@ function Startup() {
   );
 }
 
-export const COMMAND = 'npx "github:nguyendinhphongdx/AI-Facebook#claude/vigilant-cannon-adc1as"';
-
 function AddMachine({ c }: { c: Ctx }) {
   const [address, setAddress] = useState('');
   const [said, setSaid] = useState('');
@@ -504,10 +529,12 @@ function AddMachine({ c }: { c: Ctx }) {
         <DialogHeader>
           <DialogTitle>Thêm máy vào nhóm</DialogTitle>
           <DialogDescription>
-            Mở terminal trên máy kia, chạy lệnh dưới đây và dùng cùng mật khẩu chung. Máy đó sẽ hiện ở mục Cần bạn.
+            Mở terminal trên máy kia và chạy lệnh dưới đây. Sau đó dùng mã mời để vào ngay, hoặc dùng cùng mật khẩu chung rồi chờ
+            bạn bấm Cho vào.
           </DialogDescription>
         </DialogHeader>
-        <pre className="bg-muted min-w-0 rounded-md p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere">{COMMAND}</pre>
+        <Command>{COMMAND}</Command>
+        {c.can('manage') && <NewInvite />}
         {c.state.isHub && c.state.addresses.length > 0 && (
           <p>
             Nếu máy kia không tự tìm thấy, nhập IP của máy này:{' '}
