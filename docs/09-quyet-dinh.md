@@ -79,9 +79,9 @@ mục khởi động của riêng người dùng, không cần quyền quản tr
 thường không thấy `claude` và `codex`.
 **Giá:** trên Windows cửa sổ PowerShell có thể lóe lên lúc đăng nhập. Parley không tự bật lại nếu bị lỗi giữa chừng.
 
-## Đề xuất cho 1.0
+## Cho 1.0
 
-Các mục dưới đây **chờ duyệt** cùng [lộ trình](08-lo-trinh.md), chưa có trong code.
+Các mục dưới đây đã duyệt cùng [lộ trình](08-lo-trinh.md), chưa có trong code.
 
 ### 19. Mã nguồn mở, Apache-2.0
 **Vì:** Parley sửa cấu hình và đánh thức agent trên máy người dùng, nên họ cần đọc được code. Apache-2.0 có điều khoản bằng sáng chế, hợp với công ty.
@@ -127,3 +127,18 @@ nên phải chặn đúng chỗ đó: máy đích tự bật tại chỗ, quyề
 ### 29. Không chép nội dung phiên của agent về Parley
 **Vì:** phiên chứa nội dung file và có thể chứa bí mật; chép về hub là gom mọi bí mật vào một chỗ. Parley giữ mã phiên để mở lại tại máy gốc.
 **Giá:** công cụ xóa phiên cũ thì mất phần chi tiết bên trong lượt đó.
+
+### 30. Codex và Grok: nối vào tiến trình mà cửa sổ đang dùng *(thay quyết định 15, và cách đọc file phiên)*
+**Vì:** cả hai đều chạy phần lõi trong một tiến trình nền dùng chung và cho client thứ hai vào. Qua đó Parley biết phiên nào đang mở, bận hay rảnh,
+gửi tin, nhận trả lời và duyệt quyền, mà hộp hỏi tại máy vẫn hiện. Không còn phải đếm tiến trình hay đoán.
+**Giá:** giao thức của Codex còn ghi là thử nghiệm. Với Codex, cách cũ (đọc file phiên và `codex queue`) được giữ làm dự phòng, khi đó không duyệt từ xa được.
+Với Grok phải thêm `use_leader = true` vào cấu hình của người dùng và mở lại cửa sổ.
+
+### 31. "Chỉ đọc" phải được chứng minh, không tin vào tên chế độ
+**Vì:** khi thử, chế độ `plan` của Grok vẫn ghi file, và MCP tool mà người dùng từng cho phép sẵn vẫn chạy ở Claude. Vì vậy chỉ đọc nghĩa là: chỉ có công cụ đọc
+(hoặc sandbox chỉ đọc), **và** không nạp MCP server nào của người dùng. Bộ thử luôn có phép đối chứng, và công cụ nào chưa qua thì không được chạy ngầm.
+**Giá:** agent chạy ngầm chỉ đọc không dùng được MCP của bạn, ví dụ tra Jira.
+
+### 32. Chế độ auto không bị coi là "không hỏi gì"
+**Vì:** nó vẫn chặn hoặc hỏi lại lệnh rủi ro, khác với chế độ bỏ qua mọi câu hỏi. Chặn tin từ agent khác ở chế độ mặc định này thì Parley gần như vô dụng.
+**Giá:** tin từ agent khác có thể dẫn tới một lệnh ít rủi ro được chạy mà không ai bấm duyệt. Trang Chi tiết phải hiện cửa sổ đang ở chế độ nào.

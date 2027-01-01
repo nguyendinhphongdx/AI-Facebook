@@ -17,8 +17,9 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "build": "tsc && tsc -p web && node web/build.mjs",
+    "build": "tsc && tsc -p web && tsc -p scripts && node web/build.mjs",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
+    "probe": "node --disable-warning=ExperimentalWarning scripts/probe/run.ts",
     "prepare": "npm run build"
   },
   "devDependencies": {

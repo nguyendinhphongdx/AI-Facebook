@@ -1,6 +1,6 @@
 # 10. Thiết kế chi tiết cho 1.0
 
-**Trạng thái: đề xuất, chờ duyệt** cùng [lộ trình](08-lo-trinh.md). Tài liệu này nói *làm thế nào*; lộ trình nói *theo thứ tự nào*.
+**Trạng thái: đã duyệt** cùng [lộ trình](08-lo-trinh.md). Tài liệu này nói *làm thế nào*; lộ trình nói *theo thứ tự nào*.
 Chỗ nào phụ thuộc kết quả M0 thì ghi rõ **[Giả định]**. Khi một phần đã có trong code, nội dung của nó chuyển về tài liệu 02 đến 07.
 
 ## 1. Luồng người dùng
@@ -115,8 +115,10 @@ Một quyết định chỉ có hiệu lực khi qua đủ các bước, kiểm 
 
 Lệnh dài hơn 4.000 ký tự thì từ xa chỉ từ chối được, không cho phép được.
 
-Với Claude, hook `PermissionRequest` được giữ mở để chờ quyết định. Hook đang chờ có chặn hộp hỏi tại máy hay không là **[Giả định]** 0.1.
-Nếu có chặn, thời gian chờ từ xa rút xuống ngắn và chỉ bật khi người dùng đang không ngồi ở máy.
+Cả ba công cụ đều hỏi được **cùng lúc** tại máy và từ xa; ai trả lời trước thì tính **[Đã thử, Linux với model giả]**.
+
+- Claude: giữ hook `PermissionRequest` mở. Trả lời tại máy thì hook không tự dừng, nên Parley kết thúc nó khi thấy sự kiện kế tiếp của phiên, hoặc file phiên dài ra.
+- Codex, Grok: nhận và trả lời câu hỏi qua kết nối tới tiến trình nền. Chỉ dùng lựa chọn một lần (`accept`, `allow_once`), bỏ qua các lựa chọn "luôn cho phép".
 
 **Lượt chạy ngầm:** `queued → running → done | failed | timeout | cancelled | over_budget`
 
@@ -204,11 +206,16 @@ interface ToolAdapter {
 
 | Khả năng | Claude Code | Codex | Grok |
 |---|---|---|---|
-| `inject` | Có, đã thử | Có, đã thử | **[Giả định]** 0.3 |
-| `headless` | `claude -p`, JSON | `codex exec`, JSON | `grok -p`, JSON **[Trợ giúp của CLI]** |
-| `readOnly` | Kiểm ở 0.4 | Kiểm ở 0.4 | Kiểm ở 0.4 |
-| `approve` | **[Tài liệu]**, kiểm ở 0.1 | Kiểm ở 0.2 | Kiểm ở 0.3 |
-| `cost` | Có báo USD | Không rõ | Không rõ |
+| Kết nối | Hook | WebSocket tới tiến trình nền, qua `codex app-server proxy` | ACP, qua `grok agent --leader stdio` |
+| `inject` | `asyncRewake` | `turn/start` | `session/prompt` |
+| Biết bận, rảnh | Hook | `thread/status/changed` | Sự kiện của phiên |
+| `approve` | Hook `PermissionRequest` | `item/commandExecution/requestApproval` | `session/request_permission` |
+| `headless` | `claude -p` | `codex exec` | `grok -p` |
+| `readOnly` | `--tools Read,Grep,Glob --strict-mcp-config` | `--sandbox read-only`, tắt từng MCP server | `--tools read_file,grep,list_dir --deny MCPTool(*)` |
+| `cost` | Có báo USD | Không báo | Có, khi máy chủ báo đủ |
+| Sửa cấu hình người dùng | Hook, MCP | MCP | MCP, `use_leader = true` |
+
+**[Đã thử, Linux với model giả]**, trừ giá USD của Grok **[Tài liệu]** và việc nối MCP của Parley vào Grok **[Giả định]**. macOS và Windows chưa thử.
 
 Giao diện và hub chỉ hỏi `capabilities`. Công cụ thiếu khả năng nào thì phần tương ứng không hiện, không phải hiện rồi báo lỗi.
 

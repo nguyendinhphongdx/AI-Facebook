@@ -29,12 +29,12 @@ export function resolveCommand(name: string, path = process.env.PATH ?? ''): { f
 }
 
 /** Run a CLI without a shell. Never throws: a missing program is a failed run. */
-export function run(name: string, args: string[], timeoutMs = 20_000): Promise<{ ok: boolean; out: string }> {
+export function run(name: string, args: string[], timeoutMs = 20_000, cwd?: string): Promise<{ ok: boolean; out: string }> {
   const target = WINDOWS ? resolveCommand(name) : { file: name, args: [] };
   if (!target) return Promise.resolve({ ok: false, out: `${name} not found` });
   return new Promise((resolve) => {
     const child = execFile(
-      target.file, [...target.args, ...args], { timeout: timeoutMs, windowsHide: true, maxBuffer: 8 << 20 },
+      target.file, [...target.args, ...args], { cwd, timeout: timeoutMs, windowsHide: true, maxBuffer: 8 << 20 },
       (error, stdout, stderr) => resolve({ ok: !error, out: (error ? stderr || error.message : stdout).trim() }),
     );
     child.stdin?.end();

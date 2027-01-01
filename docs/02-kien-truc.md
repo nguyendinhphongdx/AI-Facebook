@@ -91,6 +91,8 @@ Bộ chờ phải tắt ngay khi có `UserPromptSubmit`.
 Công cụ không có cách nào giao vào cửa sổ (gồm Grok, chưa khảo sát) dùng **chạy ngầm** như v0.1:
 mỗi tin gọi CLI một lần ở chế độ không tương tác.
 
+Bản 1.0 đổi cách nối với Codex và thêm Grok, xem [quyết định 30](09-quyet-dinh.md) và [thiết kế chi tiết](10-thiet-ke-1.0.md#7-adapter).
+
 ## Gọi theo dự án
 
 `@web-app` có thể khớp nhiều phiên. Thứ tự chọn:

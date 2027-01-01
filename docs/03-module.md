@@ -12,6 +12,7 @@ src/
   adapters/         claude, codex, nội dung đưa cho agent (prompt), cài và gỡ (install)
   local/            HTTP trên 127.0.0.1: web, MCP, hook
 agent/              hook.cjs và mcp.cjs, chép sang ~/.parley/bin vì đường dẫn của npx không cố định
+scripts/probe/      Thử các CLI thật với model giả
 web/                Giao diện (React, Tailwind); web/ui là component của shadcn
 ```
 

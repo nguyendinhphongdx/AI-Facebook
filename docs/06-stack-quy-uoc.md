@@ -56,6 +56,7 @@ Dùng đúng từ trong [bảng khái niệm](01-san-pham.md#khái-niệm): `ses
 | Hợp đồng | Mọi adapter | Cùng một bộ test: giao, bận, dừng, cài và gỡ |
 | Hai máy | Hai node trong một tiến trình | Tìm nhau, mất nối, gửi trùng, một chiều bị chặn |
 | Web | Playwright | Năm luồng chính, màn hình 390px và 1360px |
+| CLI thật, model giả | `npm run probe` | Mọi điều adapter dựa vào. Chạy lại khi có bản CLI mới |
 | CLI thật | Chạy tay trước mỗi bản phát hành | Claude và Codex thật, trên cả ba hệ điều hành |
 
 Sửa lỗi nào thì thêm test cho lỗi đó. Không dùng `sleep` cố định để chờ, hãy chờ điều kiện.

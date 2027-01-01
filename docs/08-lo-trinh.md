@@ -1,6 +1,6 @@
 # 08. Lộ trình tới 1.0
 
-**Trạng thái: đề xuất, chờ duyệt.** Duyệt xong thì làm liền mạch từ M0 tới M8, chỉ dừng ở các [điểm dừng](#điểm-dừng).
+**Trạng thái: đã duyệt ngày 01/01/2027. M0 xong phần tự động, còn 0.5 chờ thử với tài khoản thật.** Làm liền mạch từ M0 tới M8, chỉ dừng ở các [điểm dừng](#điểm-dừng).
 Chi tiết từng phần, từ luồng người dùng tới bảng dữ liệu và danh sách việc, nằm ở [thiết kế chi tiết](10-thiet-ke-1.0.md).
 
 ## Định hướng
@@ -72,17 +72,21 @@ Mỗi mốc: code, test, tài liệu cùng xong, CI xanh trên ba hệ điều h
 
 ### M0. Thử các giả định
 
-| # | Cần biết | Nếu không được |
-|---|---|---|
-| 0.1 | Claude: khi hook `PermissionRequest` đang chờ, hộp hỏi tại máy có hiện và trả lời được không | Chỉ chờ từ xa trong thời gian ngắn, rồi trả về hỏi tại máy |
-| 0.2 | Codex: `PermissionRequest` nhận quyết định ra sao, bước tin cậy hook có gây phiền không | Codex chỉ báo đang chờ, không duyệt từ xa |
-| 0.3 | Grok: hook thật sự phát ra những gì, `asyncRewake` có đánh thức cửa sổ không | Grok chỉ chạy ngầm |
-| 0.4 | Chạy ngầm chỉ đọc có thật sự chặn ghi ở cả ba công cụ không | Công cụ nào không chặn được thì không có chạy ngầm |
-| 0.5 | Agent có chịu làm việc do agent khác giao, khi Parley nói rõ người dùng đã cho phép không | Mỗi việc phải được bạn bấm cho phép, rồi giao dưới tên bạn |
+Chạy lại bằng `npm run probe` (cần `tmux`, `git`; dùng model giả nên không cần tài khoản, không tốn tiền, khoảng 20 giây).
+32 phép thử đạt trên Linux x64 với Claude Code 2.1.358, Codex 0.180.0, Grok 1.0.122.
 
-**Đã biết:** tài liệu Claude có `decision.behavior` là `allow` hoặc `deny` **[Tài liệu]**. Tài liệu Codex có liệt kê `PermissionRequest` **[Tài liệu]**.
-Grok 1.0.122 có `-p`, `--output-format json`, `--resume`, `--permission-mode plan`, lệnh `mcp` **[Trợ giúp của CLI]**;
-tên các hook và `asyncRewake` có trong file chạy, nhưng chưa biết hoạt động ra sao **[Giả định]**.
+| # | Câu hỏi | Kết quả |
+|---|---|---|
+| 0.1 | Claude: hook `PermissionRequest` đang chờ thì hộp hỏi tại máy có hiện không | **Đạt.** Hiện và trả lời được ở cả hai nơi. Trả lời tại máy xong thì hook **vẫn chạy**, Parley phải tự kết thúc nó |
+| 0.2 | Codex: duyệt từ xa ra sao | **Đạt, bằng đường khác.** Hook của Codex chặn hộp hỏi tại máy và bắt người dùng duyệt hook. Nối thẳng vào tiến trình nền của Codex thì hỏi được ở cả hai nơi, không cần hook |
+| 0.3 | Grok: đánh thức cửa sổ ra sao | **Đạt, bằng đường khác.** Grok bỏ qua `asyncRewake`. Bật `use_leader` rồi nối bằng ACP thì gửi tin, nhận trả lời và duyệt quyền đều được |
+| 0.4 | Chạy ngầm chỉ đọc có chặn ghi không | **Đạt, có điều kiện.** Phải giới hạn công cụ (Claude, Grok) hoặc sandbox (Codex), **và** tắt MCP của người dùng. `--permission-mode plan` của Grok vẫn ghi được file |
+| 0.5 | Agent có chịu làm việc do agent khác giao không | **Chưa thử.** Cần model thật: `npm run probe -- --real`, hai lượt mỗi công cụ, tính vào tài khoản của bạn |
+
+Phát hiện thêm: cả ba công cụ giờ có chế độ tự duyệt (auto), và Claude Code bật sẵn chế độ đó. Yêu cầu xin phép sẽ ít hơn dự tính,
+nhưng những yêu cầu còn lại là loại đáng hỏi nhất.
+
+**Chưa thử:** macOS và Windows cho các đường nối mới. Gộp vào lần thử sau M3.
 
 ### M1. Nền móng
 
