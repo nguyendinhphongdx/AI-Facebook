@@ -36,7 +36,7 @@ process.stdin
         {
           host: '127.0.0.1',
           port: local.port,
-          path: '/hook',
+          path: '/hook/claude',
           method: 'POST',
           headers: { Authorization: `Bearer ${local.token}`, 'Content-Type': 'application/json' },
         },
