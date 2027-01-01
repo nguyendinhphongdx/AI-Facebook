@@ -1,11 +1,156 @@
-# 08. Lộ trình
+# 08. Lộ trình tới 1.0
 
-Mỗi giai đoạn có điều kiện dừng. Không qua được thì sửa thiết kế trước, chưa xây tiếp.
+**Trạng thái: đề xuất, chờ duyệt.** Duyệt xong thì làm liền mạch từ M0 tới M7, chỉ dừng ở các [điểm dừng](#điểm-dừng).
 
-## Giai đoạn 0: gỡ các giả định
+## Định hướng
 
-Chạy `parley probe` trên từng máy, với tài khoản thật. Lệnh này mở Claude và Codex với cấu hình tạm,
-không sửa cấu hình của người dùng.
+> Parley là nơi một người điều phối mọi AI agent của mình, khác hãng, khác máy, từ một chỗ, và luôn giữ quyền quyết định.
+
+| | 1.0 |
+|---|---|
+| **Cho ai** | Một người, nhiều máy, nhiều công cụ. Dữ liệu chừa chỗ cho team, nhưng chưa có giao diện hay phân quyền theo người |
+| **Khác biệt** | Nhắn vào cửa sổ đang mở (có sẵn ngữ cảnh), không phụ thuộc hãng nào, tự giữ dữ liệu, giới hạn bật sẵn |
+| **Phát hành** | Mã nguồn mở, Apache-2.0, trên npm và Docker |
+| **Mạng** | LAN và VPN. Hub chạy được trên server luôn bật |
+
+**Không làm trong 1.0:** nhiều người dùng, cloud relay, ứng dụng di động riêng, thông báo đẩy khi đã đóng trang, chia sẻ file, hub dự phòng tự chuyển.
+
+## Khoảng cách giữa 0.2 và 1.0
+
+Đã đối chiếu với code, không chỉ với tài liệu.
+
+| Hiện tại | Hệ quả | Sửa ở |
+|---|---|---|
+| Máy nào trong nhóm cũng gọi được mọi lệnh `ui.*`, gồm cả duyệt và gỡ máy | Không thể thêm duyệt quyền hay điện thoại một cách an toàn | M1 |
+| Dữ liệu từ máy khác mới kiểm tra từng chỗ; `sessions` được tin nguyên văn | Một máy lỗi có thể ghi dữ liệu sai vào hub | M1 |
+| `Tool` cố định là `claude` hoặc `codex`, rải ở daemon, store, installer, local server | Thêm công cụ phải sửa nhiều nơi | M1 |
+| `store.ts` gồm schema, truy vấn, luật và view; migration là một câu `ALTER` viết riêng | Khó kiểm thử, khó nâng cấp dữ liệu | M1 |
+| Câu trả lời chờ gửi chỉ nằm trong bộ nhớ; agent gửi lúc mất hub thì báo lỗi | Khởi động lại là mất câu trả lời, trái với tài liệu 02 | M1 |
+| Hub chỉ cài được qua web trên chính máy đó | Không đặt lên server được | M2 |
+| Tài liệu 02 và 04 tả `audit`, `runs`, WebSocket, chạy ngầm, chưa có trong code | Người đóng góp hiểu sai | Mỗi mốc |
+| Chưa có linter, nhánh `main`, quy trình phát hành, giấy phép | Chưa nhận đóng góp và phát hành được | M1, M7 |
+
+## Kiến trúc đích
+
+```
+src/
+  protocol/     rpc, secure, contract (bảng lệnh: schema, quyền cần có)
+  hub/
+    migrations/ 001-….ts, chỉ đi tới, sao lưu trước khi chạy
+    repos/      nodes, accounts, messages, deliveries, runs, devices, approvals, audit
+    policy/     hàm thuần: giới hạn, chọn phiên, quyền. Nhận `now`, không chạm SQL
+    services/   messaging, delivery, membership, approval. Giữ transaction
+    hub.ts      nhận lệnh, kiểm schema và quyền, gọi service
+  adapters/
+    adapter.ts  hợp đồng chung, khai báo khả năng
+    registry.ts nơi duy nhất liệt kê công cụ
+    claude/ codex/ grok/    mỗi thư mục: session, install, headless
+  node/         kết nối, ghép máy, outbox, chạy ngầm
+  gateway/      truy cập từ thiết bị khác, tách hẳn local/
+  local/        web, hook, MCP trên 127.0.0.1
+```
+
+| Pattern | Dùng cho | Vì sao |
+|---|---|---|
+| Ports and adapters, registry | Công cụ AI | Thêm công cụ là thêm một thư mục và một dòng đăng ký |
+| Khai báo khả năng | `inject`, `approve`, `headless`, `cost` | Lõi hỏi khả năng, không hỏi tên công cụ |
+| Repository và service | Hub | Luật kiểm thử được không cần SQL |
+| Outbox, mã chống trùng | Node gửi lên hub | Mất nối hay khởi động lại không mất, không trùng |
+| Bảng lệnh có schema và quyền | RPC, API | Một chỗ kiểm tra; lệnh thiếu khai báo thì không chạy |
+
+**Chừa chỗ cho team:** mọi hành động của người ghi kèm `actor` (thành viên, thiết bị). 1.0 chỉ có một thành viên là chủ nhóm.
+Không dựng thêm vai trò khi chưa dùng.
+
+## Các mốc
+
+Mỗi mốc: code, test, tài liệu cùng xong, CI xanh trên ba hệ điều hành, và bản trước vẫn nâng cấp được.
+
+### M0. Thử các giả định
+
+| # | Cần biết | Nếu không được |
+|---|---|---|
+| 0.1 | Claude: khi hook `PermissionRequest` đang chờ, hộp hỏi tại máy có hiện và trả lời được không | Chỉ chờ từ xa trong thời gian ngắn, rồi trả về hỏi tại máy |
+| 0.2 | Codex: `PermissionRequest` nhận quyết định ra sao, bước tin cậy hook có gây phiền không | Codex chỉ báo đang chờ, không duyệt từ xa |
+| 0.3 | Grok: hook thật sự phát ra những gì, `asyncRewake` có đánh thức cửa sổ không | Grok chỉ chạy ngầm |
+| 0.4 | Chạy ngầm chỉ đọc có thật sự chặn ghi ở cả ba công cụ không | Công cụ nào không chặn được thì không có chạy ngầm |
+
+**Đã biết:** tài liệu Claude có `decision.behavior` là `allow` hoặc `deny` **[Tài liệu]**. Tài liệu Codex có liệt kê `PermissionRequest` **[Tài liệu]**.
+Grok 1.0.122 có `-p`, `--output-format json`, `--resume`, `--permission-mode plan`, lệnh `mcp` **[Trợ giúp của CLI]**;
+tên các hook và `asyncRewake` có trong file chạy, nhưng chưa biết hoạt động ra sao **[Giả định]**.
+
+### M1. Nền móng
+
+Chưa thêm tính năng. Tách module như trên, migration đánh số (001 là đúng schema 0.2), hợp đồng lệnh với schema và quyền,
+outbox lưu đĩa, bảng `audit`, linter và formatter trong CI. Giao thức tăng lên `v: 3`.
+
+**Xong khi:** file `group.db` của 0.2 nâng cấp không mất dữ liệu; tắt tiến trình lúc đang gửi không mất, không trùng tin; `store.ts` không còn.
+
+### M2. Hub trên server
+
+- `parley hub`: chạy không giao diện, không theo dõi agent. Có image Docker, chạy bằng tài khoản thường, có kiểm tra sức khỏe.
+- `parley hub invite`: mã dùng một lần, hết hạn sau 10 phút, để máy đầu tiên vào được khi server không có web.
+- `parley hub backup` và `restore`: chuyển hub sang máy khác **kèm lịch sử**.
+
+**Xong khi:** chuyển hub từ laptop sang Docker, các máy tự nối lại hoặc nhận hướng dẫn rõ ràng, lịch sử còn nguyên.
+
+### M3. Grok và hợp đồng adapter
+
+Một bộ test hợp đồng chung chạy cho mọi adapter: mở, bận, giao, trả lời, ngắt, đóng, cài, gỡ. Claude và Codex phải qua trước, rồi mới thêm Grok.
+Có hướng dẫn viết adapter cho người đóng góp.
+
+**Xong khi:** thêm Grok không phải sửa file nào ngoài `adapters/` và phần tên hiển thị.
+
+### M4. Chạy ngầm
+
+- Bật theo từng dự án, mặc định tắt, mặc định **chỉ đọc**. Cửa sổ đang mở luôn được ưu tiên.
+- Mỗi dự án một lượt một lúc, có giới hạn thời gian, hủy được. Nút "Cho tất cả nghỉ" dừng cả lượt đang chạy.
+- Ghi bảng `runs`. Công cụ nào báo giá thì có trần USD mỗi ngày; không báo thì hiện "không rõ", không bao giờ là 0.
+
+**Xong khi:** nhắn cho dự án không mở cửa sổ và nhận được trả lời; lượt chỉ đọc không sửa được file; chạm trần thì dừng.
+
+### M5. Duyệt việc nhạy cảm
+
+Phần rủi ro nhất, [quyết định 22](09-quyet-dinh.md) nêu luật. Tóm tắt:
+
+- Từng máy tự bật "cho duyệt từ xa", chỉ bật được **tại máy đó**, mặc định tắt.
+- Chỉ duyệt **một lần cho đúng yêu cầu đang hiện**. Không có "luôn cho phép". Hết hạn thì trả về hỏi tại máy, không bao giờ tự cho phép.
+- Hiện nguyên văn lệnh. Nội dung bị cắt thì không có nút cho phép.
+- Chỉ người duyệt được. Agent không có lệnh nào chạm tới phần này. Mọi quyết định vào `audit`.
+
+**Xong khi:** test chứng minh không duyệt được bằng quyền của agent, bằng thiết bị không có quyền, bằng yêu cầu cũ, hay hai lần.
+
+### M6. Điện thoại
+
+- Cổng riêng (`gateway/`), mặc định tắt, chỉ nghe trên `127.0.0.1`. HTTPS do Tailscale Serve hoặc reverse proxy lo; Parley không mở HTTP trần ra LAN.
+- Ghép bằng mã QR dùng một lần. Mỗi thiết bị một token riêng, lưu dạng băm, gỡ được, có quyền riêng: xem, nhắn, duyệt. Mặc định không có duyệt.
+- Cài lên màn hình chính được. Năm luồng chính dùng tốt ở 390px.
+
+**Xong khi:** từ điện thoại qua VPN, trả lời được câu hỏi của agent và duyệt được một lệnh; gỡ thiết bị thì mất quyền ngay.
+
+### M7. Phát hành 1.0
+
+- `LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, README tiếng Anh kèm tiếng Việt.
+- Phát hành từ CI, có chứng thực nguồn gốc, cho npm và image Docker. Lệnh cài thành `npx parley-hub`.
+- Rà soát bảo mật toàn bộ trước khi gắn thẻ.
+
+**Xong khi:** máy sạch cài bằng một lệnh, nối hai máy trong 5 phút; bạn dùng cho việc thật 5 ngày liên tiếp.
+
+Nếu phải cắt: bỏ Grok trước, rồi tới điện thoại. Không cắt M1.
+
+## Cách làm một mạch
+
+- Mỗi mốc là một chuỗi commit nhỏ, tự chạy được. Tôi tự chọn các chi tiết nằm trong kế hoạch, ghi quyết định mới vào [09](09-quyet-dinh.md).
+- Test hai máy và web bằng Playwright chạy tự động. Công cụ cần đăng nhập thì thử bằng bản giả lập, và ghi rõ là giả lập.
+
+### Điểm dừng
+
+Chỉ dừng hỏi khi:
+
+1. M0 cho thấy một giả định sai tới mức phải bỏ hoặc đổi tính năng.
+2. Cần bạn chạy thử trên Mac và Windows thật, với tài khoản thật: sau M3, M5 và trước M7. Trong lúc chờ vẫn làm tiếp phần không phụ thuộc.
+3. Việc không hoàn tác được hoặc ra công khai: tạo `main`, gộp, phát hành npm và Docker.
+
+## Kết quả thử trước đây
 
 **Kết quả đến nay:**
 
@@ -15,53 +160,23 @@ không sửa cấu hình của người dùng.
 | Linux x64 | Đạt (2.1.358) | Đạt với model giả (0.180.0) | Đạt |
 | macOS arm64 | Đạt (2.1.339) | Đạt (0.179.0) | Đạt |
 
-Còn phải thử: hai cửa sổ đang mở trên hai máy nói chuyện với nhau.
-
-| # | Cần biết | Nếu không được |
-|---|---|---|
-| 0.1 | Hook `asyncRewake` chạy trên macOS, **Windows** | Windows dùng chạy ngầm |
-| 0.2 | `codex queue` với Codex thật, trên Windows, khi phiên mở theo nhiều cách | Dùng app-server của Codex, hoặc chạy ngầm |
-| 0.3 | Biết phiên Codex nào đang mở, bận hay rảnh | Chỉ hiện phiên đã gọi MCP ít nhất một lần |
-| 0.4 | Lấy câu trả lời từ cửa sổ đang mở | Bắt buộc agent gọi tool `reply` |
-| 0.5 | MCP biết mình thuộc phiên nào | Agent tự truyền mã phiên |
-| 0.6 | Mã hóa kết nối giữa máy trên cả ba hệ điều hành | Xem quyết định 6 |
-
-**Xong khi:** Claude trên Mac hỏi Codex trên Windows, cả hai là cửa sổ đang mở, và câu trả lời quay về.
-
-## Giai đoạn 1: nối máy
-
-Tách module theo [03](03-module.md). A1–A6, màn hình cài đặt, E3 cho việc duyệt máy.
-
-**Xong khi:** hai máy sạch nối xong trong 5 phút, kể cả khi một máy bị tường lửa chặn chiều vào.
-
-## Giai đoạn 2: danh bạ và nhắn tin
-
-B1–B3, C1–C4, E1–E4, màn hình Danh bạ, Tin nhắn, Giám sát.
-
-**Xong khi:** dùng cho việc thật 5 ngày liên tiếp. Đây là bản 0.2, phát hành lên npm.
-
-## Giai đoạn 3: bảng tin
-
-D1–D3, B4, C5, C6, A7, xem trên điện thoại.
-
-## Để sau
-
-E5 duyệt việc nhạy cảm, nhiều người dùng, chạy trên cloud, công cụ khác.
+Còn phải thử: hai cửa sổ đang mở trên hai máy nói chuyện với nhau. Gộp vào lần thử sau M3.
 
 ## Rủi ro
 
 | Rủi ro | Mức | Ứng phó |
 |---|---|---|
-| Claude hoặc Codex đổi cách hoạt động, adapter hỏng | Cao | Tách adapter; chạy thử hằng tuần với bản mới nhất; hỏng thì lùi về chạy ngầm |
-| Đối thủ làm trước (Agent Relay, Buzz, Imbo) | Cao | Giữ phạm vi hẹp: LAN, tiếng Việt, một lệnh, giám sát kèm sẵn |
-| Mạng công ty chặn UDP hoặc cổng lạ | Trung bình | Nhập IP, một chiều, đổi cổng được |
-| Hook riêng của người dùng làm Codex đứng chờ khi gọi tool (đã gặp, trên 1 phút) | Trung bình | Lấy câu trả lời từ file phiên, không bắt buộc gọi tool; quá lâu thì báo ở "Cần bạn" |
-| Chi phí agent ngoài dự kiến | Trung bình | Giới hạn bật sẵn; đo được khoảng 0,10 USD mỗi lần Claude thức dậy khi chạy ngầm |
+| Claude, Codex hoặc Grok đổi cách hoạt động, adapter hỏng | Cao | Test hợp đồng; khai báo khả năng để mất một phần chứ không hỏng cả; thử hằng tuần với bản mới nhất |
+| Duyệt từ xa bị lợi dụng | Cao | Luật ở M5; tắt mặc định; rà soát bảo mật riêng |
+| Hub bị chiếm | Cao | Hub vẫn là nơi được tin: ai chiếm được nó thì đọc được tin và giả được lời người. Ghi rõ trong tài liệu; máy không bật duyệt từ xa thì không bị duyệt hộ |
+| Phạm vi lớn, kéo dài | Trung bình | Mỗi mốc dùng được ngay; thứ tự cắt đã định |
+| Đối thủ làm trước | Trung bình | Giữ phạm vi hẹp: nhiều hãng, tự giữ dữ liệu, giám sát kèm sẵn |
+| Chi phí agent ngoài dự kiến | Trung bình | Giới hạn bật sẵn; chạy ngầm mặc định tắt, có trần USD khi công cụ báo giá |
+| Hook riêng của người dùng làm Codex đứng chờ khi gọi tool (đã gặp, trên 1 phút) | Trung bình | Lấy câu trả lời từ file phiên; quá lâu thì báo ở "Cần bạn" |
 | `node:sqlite` thay đổi | Thấp | Gói gọn trong `hub/` |
 
-## Câu hỏi cần bạn quyết
+## Cần bạn chốt khi duyệt
 
-1. **Bán hay mã nguồn mở?** Repo đang public nhưng ghi `UNLICENSED`. Cần chốt trước khi phát hành lên npm.
-2. **Tên chính thức?** "Parley" là tên tạm, chưa kiểm tra nhãn hiệu.
-3. **Đổi máy chủ có mang theo lịch sử không?** Đề xuất: bản đầu không, máy chủ mới bắt đầu trống và máy cũ giữ file.
-4. **Nhóm nhiều người dùng có cần ở bản đầu không?** Đề xuất: không, một nhóm là một người với nhiều máy.
+1. **Công cụ thứ ba là Grok.** Gemini CLI đã ngừng cho tài khoản cá nhân từ 18/06/2026 và chuyển họ sang Antigravity CLI, nên không đáng làm trước.
+2. **Tên.** `parley` trên npm đã có người dùng; `parley-hub` còn trống lúc kiểm tra. Chưa kiểm tra nhãn hiệu. Đổi tên sau khi phát hành rất tốn, nên chốt trước M7.
+3. **Tên đứng bản quyền** trong `LICENSE`. Chỉ cần trước M7.

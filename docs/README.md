@@ -16,6 +16,7 @@ Người và agent tìm thấy nhau, nhắn tin và đăng bảng tin, dù ở m
 | [09. Quyết định](09-quyet-dinh.md) | Vì sao chọn cách này mà không phải cách khác |
 
 **Trạng thái:** v0.2 đã có nối máy, danh bạ, nhắn tin và bảng tin. Chưa có: chạy ngầm khi không có cửa sổ (C6), xem trên điện thoại, trang Cài đặt.
+[Lộ trình tới 1.0](08-lo-trinh.md) đang chờ duyệt.
 
 **Ký hiệu độ chắc chắn** dùng trong mọi tài liệu:
 

@@ -78,3 +78,32 @@ giới hạn của Parley. Lời hướng dẫn trong MCP giờ nêu rõ nên d�
 mục khởi động của riêng người dùng, không cần quyền quản trị. PATH của terminal được lưu lại, vì chương trình chạy lúc đăng nhập
 thường không thấy `claude` và `codex`.
 **Giá:** trên Windows cửa sổ PowerShell có thể lóe lên lúc đăng nhập. Parley không tự bật lại nếu bị lỗi giữa chừng.
+
+## Đề xuất cho 1.0
+
+Các mục dưới đây **chờ duyệt** cùng [lộ trình](08-lo-trinh.md), chưa có trong code.
+
+### 19. Mã nguồn mở, Apache-2.0
+**Vì:** Parley sửa cấu hình và đánh thức agent trên máy người dùng, nên họ cần đọc được code. Apache-2.0 có điều khoản bằng sáng chế, hợp với công ty.
+**Giá:** người khác được phép làm sản phẩm thương mại từ code này.
+
+### 20. Một người dùng, nhưng mọi hành động đều ghi `actor`
+**Vì:** thêm team sau này cần biết ai đã làm gì từ đầu; dữ liệu cũ không tự có thông tin đó.
+**Giá:** thêm một cột và một bảng chưa dùng hết trong 1.0.
+
+### 21. Hub chạy được một mình trên server
+**Vì:** giải quyết cái giá lớn nhất của quyết định 1, là máy giữ tin tắt thì không ai nhắn được, mà không phải làm cloud relay.
+**Giá:** người dùng tự lo server và VPN. Hub vẫn là điểm hỏng duy nhất, chỉ là ít tắt hơn.
+
+### 22. Cho duyệt quyền từ xa, có điều kiện *(thay phần "không duyệt thay" trong tài liệu 07)*
+**Vì:** đây là lúc agent hay đứng chờ nhất khi bạn rời máy. Lý do từ chối trước đây vẫn đúng, "ai vào được một máy sẽ duyệt được lệnh trên mọi máy",
+nên phải chặn đúng chỗ đó: máy đích tự bật tại chỗ, quyền duyệt cấp riêng cho từng thiết bị, chỉ một lần cho đúng yêu cầu, có hạn, có nhật ký.
+**Giá:** máy đã bật thì phải tin hub và các thiết bị được cấp quyền duyệt.
+
+### 23. Điện thoại đi qua cổng riêng, HTTPS do bên ngoài lo
+**Vì:** cổng `127.0.0.1` hiện tại cố ý chỉ phục vụ máy này; mở nó ra sẽ bỏ lớp bảo vệ đó. Tự cấp chứng chỉ trong LAN làm trình duyệt báo nguy hiểm.
+**Giá:** cần Tailscale hoặc reverse proxy, thêm một bước cài đặt.
+
+### 24. Chạy ngầm mặc định tắt và chỉ đọc
+**Vì:** không có ai ngồi trước màn hình để thấy agent làm gì, và tin có thể đến từ agent khác.
+**Giá:** muốn agent sửa code khi vắng người thì phải tự cho phép từng dự án.
