@@ -111,3 +111,19 @@ nên phải chặn đúng chỗ đó: máy đích tự bật tại chỗ, quyề
 ### 25. Chỉ máy được cấp quyền mới quản lý nhóm
 **Vì:** hiện máy nào trong nhóm cũng cho máy khác vào và gỡ được. Có thêm điện thoại và duyệt quyền thì một máy bị chiếm sẽ tự nâng quyền cho mình.
 **Giá:** sau khi nâng cấp, máy không giữ tin nhắn mất quyền cho máy vào, tới khi được cấp lại.
+
+### 26. Việc là một khái niệm riêng, không phải một loại tin nhắn
+**Vì:** tin nhắn không trả lời được "ai đang làm gì cho ai, xong chưa". Mức 12 tin đúng cho trò chuyện nhưng quá ngắn để làm xong một việc.
+**Giá:** thêm một trang, ba tool MCP (tốn token trong mọi phiên), và nguy cơ trượt thành công cụ quản lý dự án. Vì vậy không có sprint, hạn chót hay ước lượng.
+
+### 27. Giao việc phải được người cho phép theo từng cặp
+**Vì:** tin từ agent khác mặc định chỉ là thông tin. Nâng nó thành yêu cầu là trao quyền, nên phải do người quyết định, và không kèm quyền chạy lệnh nào.
+**Giá:** lần đầu mỗi cặp giao việc, bên giao phải chờ bạn.
+
+### 28. Một nhật ký sự kiện chỉ thêm, có ghi nguyên nhân
+**Vì:** mọi thứ phải xem lại được, và dữ liệu không ghi từ đầu thì không khôi phục được, nên làm ngay ở nền móng. Nhật ký và Diễn biến cùng đọc một nguồn nên không lệch nhau.
+**Giá:** file dữ liệu lớn dần, vì 1.0 không tự xóa.
+
+### 29. Không chép nội dung phiên của agent về Parley
+**Vì:** phiên chứa nội dung file và có thể chứa bí mật; chép về hub là gom mọi bí mật vào một chỗ. Parley giữ mã phiên để mở lại tại máy gốc.
+**Giá:** công cụ xóa phiên cũ thì mất phần chi tiết bên trong lượt đó.
