@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import type { Daemon } from '../node/daemon.ts';
-import { PublicError } from '../protocol/rpc.ts';
+import { PublicError } from '../protocol/errors.ts';
+import { createPageApi, type System } from './page.ts';
 
 const MAX_BODY = 2 << 20;
 const PAGE = new URL('../../dist-web/', import.meta.url);
@@ -18,7 +19,7 @@ const CSP =
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
-async function body(req: IncomingMessage): Promise<any> {
+async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const c of req) {
@@ -35,17 +36,17 @@ async function body(req: IncomingMessage): Promise<any> {
   throw new PublicError('bad_json', 'Request is not valid JSON.');
 }
 
-/** What only the running program can do for itself. */
-export interface System {
-  state(): Promise<{ build: string; background: boolean; autostart: boolean }>;
-  setAutostart(on: boolean): Promise<void>;
-  quit(): void;
-}
-
 /** The page, the hooks and MCP of this machine. Only ever listens on 127.0.0.1. */
 export function createLocalServer(daemon: Daemon, system?: System): Server {
   const token = digest(daemon.config.token);
   const matches = (given: string | undefined) => timingSafeEqual(digest(given ?? ''), token);
+  const page = createPageApi(daemon, system);
+  /** `/hook` alone is what windows opened under version 0.2 still call. */
+  const hookOf = (path: string) => {
+    const tool = path === '/hook' ? 'claude' : /^\/hook\/([a-z0-9-]+)$/.exec(path)?.[1];
+    const windows = daemon.adapters.find((a) => a.id === tool)?.windows;
+    return windows?.hook?.bind(windows);
+  };
   const pages = new Set<ServerResponse>();
   let nudged = false;
   daemon.onChange = () => {
@@ -56,40 +57,6 @@ export function createLocalServer(daemon: Daemon, system?: System): Server {
       for (const res of pages) res.write('data: changed\n\n');
     }, 60);
   };
-
-  async function api(method: string, p: any): Promise<unknown> {
-    switch (method) {
-      case 'state': {
-        const status = daemon.status();
-        const group = await daemon.ask('ui.state', {}).catch((e) => {
-          if (e instanceof PublicError && e.code === 'offline') return null;
-          throw e;
-        });
-        return { ...status, group };
-      }
-      case 'tools':
-        return daemon.installer.state();
-      case 'setup.group':
-        return daemon.setGroup(String(p.name ?? ''), String(p.password ?? ''));
-      case 'setup.hub':
-        return daemon.chooseHub({ self: p.self === true, id: p.id, address: p.address });
-      case 'setup.peer':
-        return daemon.addPeer(String(p.address ?? ''));
-      case 'setup.tool':
-        if (p.tool !== 'claude' && p.tool !== 'codex') throw new PublicError('tool', 'Unknown tool.');
-        return p.on ? daemon.installer.connect(p.tool) : daemon.installer.disconnect(p.tool);
-      case 'system':
-        return system?.state();
-      case 'system.autostart':
-        return system?.setAutostart(p.on === true);
-      case 'system.quit':
-        return system?.quit();
-      default:
-        // Agent calls carry a session, and must come through /mcp.
-        if (!method.startsWith('ui.')) throw new PublicError('unknown_method', 'Unknown method.');
-        return daemon.ask(method, p);
-    }
-  }
 
   return createServer((req, res) => {
     const reply = (status: number, data: unknown) => {
@@ -108,12 +75,11 @@ export function createLocalServer(daemon: Daemon, system?: System): Server {
       const url = new URL(req.url ?? '/', `http://${host}`);
       const path = url.pathname;
 
-      if (path === '/hook' || path === '/mcp') {
+      if (path === '/mcp' || hookOf(path)) {
         if (req.method !== 'POST' || !matches(/^Bearer (\S+)$/.exec(req.headers.authorization ?? '')?.[1])) return reply(401, {});
         const data = await body(req);
-        if (path === '/hook') return daemon.claude.hook(data, res);
-        if (!String(data.method).startsWith('agent.')) throw new PublicError('unknown_method', 'Unknown method.');
-        return reply(200, { result: await daemon.ask(data.method, data.params) });
+        if (path !== '/mcp') return hookOf(path)!(data, res);
+        return reply(200, { result: await daemon.agents.call(data.method, data.params) });
       }
 
       if (req.method === 'GET' && url.searchParams.has('key')) {
@@ -144,13 +110,16 @@ export function createLocalServer(daemon: Daemon, system?: System): Server {
         res.write('data: changed\n\n');
         pages.add(res);
         const beat = setInterval(() => res.write(': \n\n'), 20_000);
-        res.on('close', () => (clearInterval(beat), pages.delete(res)));
+        res.on('close', () => {
+          clearInterval(beat);
+          pages.delete(res);
+        });
         return;
       }
       if (req.method !== 'POST') return reply(404, {});
       const origin = req.headers.origin;
       if (origin && origin !== `http://${host}`) return reply(403, {});
-      reply(200, { result: (await api(path.slice('/api/'.length), await body(req))) ?? null });
+      reply(200, { result: (await page(path.slice('/api/'.length), await body(req))) ?? null });
     })().catch((e: unknown) => {
       if (e instanceof PublicError)
         return reply(e.code === 'unauthorized' ? 401 : 400, { error: { code: e.code, message: e.message } });

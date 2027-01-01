@@ -1,30 +1,20 @@
-import type { ToolState } from '../src/adapters/install.ts';
-import type { Account, Message, Need, NodeRow, Tool } from '../src/hub/store.ts';
+import type { ToolState } from '../src/adapters/adapter.ts';
+import type { PageState as State, SystemState } from '../src/local/page.ts';
+import type { Input, Method, Output } from '../src/protocol/contract.ts';
+import type {
+  Account,
+  EventTopic,
+  GroupState as Group,
+  GroupEvent,
+  Machine,
+  Message,
+  Need,
+  Scope,
+} from '../src/protocol/model.ts';
 
-export type { Account, Message, Need, Tool, ToolState };
+export type { Account, EventTopic, Group, GroupEvent, Machine, Message, Need, Scope, State, SystemState, ToolState };
 
-export interface Group {
-  pausedAll: boolean;
-  accounts: Account[];
-  needs: Need[];
-  feed: { post: Message; comments: Message[] }[];
-  nodes: (NodeRow & { online: boolean })[];
-  latest: Record<string, number>;
-}
-export interface State {
-  id: string;
-  name: string;
-  os: string;
-  addresses: string[];
-  hasPassword: boolean;
-  hub: { id: string; name: string } | null;
-  isHub: boolean;
-  join: 'none' | 'searching' | 'waiting' | 'refused' | 'connected' | 'version';
-  peers: { id: string; name: string; os: string; isHub: boolean; address: string }[];
-  /** Null while the machine that keeps the messages cannot be reached. */
-  group: Group | null;
-}
-
+/** What concerns this machine alone. */
 export async function api<T = unknown>(method: string, params: object = {}): Promise<T> {
   let res: Response;
   try {
@@ -36,3 +26,6 @@ export async function api<T = unknown>(method: string, params: object = {}): Pro
   if (!res.ok) throw new Error(data.error?.message ?? 'Có lỗi, thử lại nhé.');
   return data.result;
 }
+
+/** What the whole group shares, with the types of the contract. */
+export const hub = <M extends Method>(method: M, input: Input<M>): Promise<Output<M>> => api<Output<M>>(method, input);

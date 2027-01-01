@@ -9,6 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { Scripts } from '../src/adapters/scripts.ts';
 import { createLocalServer } from '../src/local/server.ts';
 import { Daemon } from '../src/node/daemon.ts';
 
@@ -25,10 +26,14 @@ async function until<T>(what: string, fn: () => T | Promise<T>, ms = 15_000): Pr
   throw new Error(`Timed out: ${what}`);
 }
 
+/** How Claude Code 2.1.358 passes on what a hook said when it woke the window. */
+const asShown = (said: string) =>
+  `<task-notification>\n<summary>Stop hook feedback</summary>\n</task-notification>\n<system-reminder>\nStop hook blocking error from command "Stop": ${said}\n</system-reminder>`;
+
 async function machine(udpPort: number | null = null) {
   const home = mkdtempSync(join(tmpdir(), 'parley-'));
-  const daemon = new Daemon({ home, peerPort: 0, udpPort, watchCodex: false });
-  daemon.installer.refreshScripts();
+  const daemon = new Daemon({ home, peerPort: 0, udpPort, watchWindows: false });
+  new Scripts(home).refresh();
   const server = createLocalServer(daemon);
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const port = (server.address() as AddressInfo).port;
@@ -71,7 +76,7 @@ async function machine(udpPort: number | null = null) {
       for (;;) {
         const { code, err } = await waiter.done;
         if (code !== 2) return;
-        await hook('UserPromptSubmit', session, { prompt: err }).done;
+        await hook('UserPromptSubmit', session, { prompt: asShown(err) }).done;
         waiter = hook('Stop', session, { last_assistant_message: await reply(err) });
       }
     })();
@@ -95,7 +100,7 @@ async function letIn(hub: M, pc: M) {
   );
   assert.equal(need.node.name, 'PC');
   assert.equal((await pc.api('state')).join, 'waiting');
-  await hub.api('ui.machine', { id: need.node.id, action: 'approve' });
+  await hub.api('nodes.approve', { id: need.node.id });
   await until('the machine to connect', async () => (await pc.api('state')).join === 'connected');
 }
 const account = (m: M, handle: string) =>
@@ -137,9 +142,9 @@ test('two machines join, and an agent on one asks an agent on the other through 
 
   // The person, from the other machine, gets an answer too.
   const target = await account(pc, 'web-app');
-  await pc.api('ui.send', { account: target.id, text: 'chào' });
+  await pc.api('messages.send', { account: target.id, text: 'chào' });
   const talk = await until('an answer', async () => {
-    const list = await hub.api('ui.conversation', { account: target.id });
+    const list = await hub.api('conversations.get', { account: target.id });
     return list.at(-1).to === 'human' && list;
   });
   assert.equal(talk.at(-1).text, '?');
@@ -184,7 +189,8 @@ test('a removed machine loses access and must ask again', async () => {
   const { hub, pc } = await group();
   await pc.api('setup.hub', { address: `127.0.0.1:${hub.daemon.peerPort}` });
   await letIn(hub, pc);
-  await hub.api('ui.machine', { id: pc.daemon.config.id, action: 'remove' });
+  await assert.rejects(pc.api('nodes.remove', { id: hub.daemon.config.id }), /not_allowed/);
+  await hub.api('nodes.remove', { id: pc.daemon.config.id });
   await until('the connection to drop', async () => (await pc.api('state')).group === null);
   await sleep(1500);
   assert.equal((await pc.api('state')).group, null);
@@ -196,20 +202,20 @@ test('hooks: busy windows are left alone, closed ones go offline, headless runs 
   const a = await account(hub, 's1');
   await hub.hook('UserPromptSubmit', 's1', { prompt: 'user work' }).done;
   assert.equal((await first.done).code, 0, 'the waiter is retired without waking');
-  await hub.api('ui.send', { account: a.id, text: 'later' });
+  await hub.api('messages.send', { account: a.id, text: 'later' });
   await sleep(300);
-  assert.equal((await hub.api('ui.conversation', { account: a.id }))[0].delivery, 'queued');
+  assert.equal((await hub.api('conversations.get', { account: a.id }))[0].delivery, 'queued');
   const second = hub.hook('Stop', 's1', { last_assistant_message: 'user answer' });
   const woken = await second.done;
   assert.equal(woken.code, 2);
   assert.match(woken.err, /later/);
-  const seen = hub.hook('UserPromptSubmit', 's1', { prompt: woken.err });
+  const seen = hub.hook('UserPromptSubmit', 's1', { prompt: asShown(woken.err) });
   let shown = '';
   seen.child.stdout.on('data', (d) => (shown += d));
   await seen.done;
   assert.equal(JSON.parse(shown).systemMessage, 'Parley, bạn nhắn: later');
   const third = hub.hook('Stop', 's1', { last_assistant_message: 'final' });
-  await until('the answer', async () => (await hub.api('ui.conversation', { account: a.id })).at(-1).text === 'final');
+  await until('the answer', async () => (await hub.api('conversations.get', { account: a.id })).at(-1).text === 'final');
   third.child.kill();
   await until('offline', async () => (await hub.api('state')).group.accounts[0].status === 'offline');
   assert.equal((await hub.hook('SessionStart', 's2', {}, { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }).done).code, 0);
@@ -220,14 +226,14 @@ test("after an interrupted turn, the user's own answer stays private", async () 
   const { hub } = await group();
   const waiter = hub.hook('SessionStart', 's1');
   const a = await account(hub, 's1');
-  await hub.api('ui.send', { account: a.id, text: 'question' });
-  await hub.hook('UserPromptSubmit', 's1', { prompt: (await waiter.done).err }).done;
+  await hub.api('messages.send', { account: a.id, text: 'question' });
+  await hub.hook('UserPromptSubmit', 's1', { prompt: asShown((await waiter.done).err) }).done;
   // Escape sends no event. The user simply types something else.
   await hub.hook('UserPromptSubmit', 's1', { prompt: 'something private' }).done;
   hub.hook('Stop', 's1', { last_assistant_message: 'private answer' });
   await account(hub, 's1');
   await sleep(300);
-  const talk = await hub.api('ui.conversation', { account: a.id });
+  const talk = await hub.api('conversations.get', { account: a.id });
   assert.deepEqual(
     talk.map((m: any) => [m.text, m.delivery]),
     [['question', 'answered']],

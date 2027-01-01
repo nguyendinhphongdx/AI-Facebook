@@ -4,12 +4,23 @@ import '@fontsource/be-vietnam-pro/vietnamese-600.css';
 import '@fontsource/be-vietnam-pro/latin-400.css';
 import '@fontsource/be-vietnam-pro/latin-500.css';
 import '@fontsource/be-vietnam-pro/latin-600.css';
-import { BellIcon, InboxIcon, LaptopIcon, MenuIcon, NewspaperIcon, PauseIcon, PlayIcon, SearchIcon } from 'lucide-react';
+import {
+  BellIcon,
+  HistoryIcon,
+  InboxIcon,
+  LaptopIcon,
+  MenuIcon,
+  NewspaperIcon,
+  PauseIcon,
+  PlayIcon,
+  SearchIcon,
+} from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { api, type Group, type State } from './api.ts';
+import { api, type Group, hub, type State } from './api.ts';
 import { Chat } from './chat.tsx';
-import { AgentAvatar, type Ctx, readMarks, saveMarks, statusOf, TOOL, useAct } from './lib.tsx';
+import { History } from './history.tsx';
+import { AgentAvatar, type Ctx, readMarks, saveMarks, statusOf, toolName, useAct } from './lib.tsx';
 import { Feed, Machines, Needs, Nobody } from './pages.tsx';
 import { Button } from './ui/button.tsx';
 import { cn } from './ui/cn.ts';
@@ -89,7 +100,10 @@ function App() {
     let running = false;
     let again = false;
     const load = async () => {
-      if (running) return void (again = true);
+      if (running) {
+        again = true;
+        return;
+      }
       running = true;
       try {
         const s = await api<State>('state');
@@ -151,7 +165,13 @@ function App() {
 
   const accounts = new Map(group.accounts.map((a) => [a.id, a]));
   const nodes = new Map(group.nodes.map((n) => [n.id, n.name]));
-  const c: Ctx = { state, group, who: (x) => accounts.get(x), machine: (x) => nodes.get(x) ?? '' };
+  const c: Ctx = {
+    state,
+    group,
+    who: (x) => accounts.get(x),
+    machine: (x) => nodes.get(x) ?? '',
+    can: (scope) => group.can.includes(scope),
+  };
   const agent = view === 'agent' && id ? c.who(id) : undefined;
   const rival = state.isHub && group.nodes.length < 2 ? state.peers.find((p) => p.isHub) : undefined;
   return (
@@ -207,6 +227,8 @@ function App() {
             <Needs c={c} />
           ) : view === 'may' ? (
             <Machines c={c} />
+          ) : view === 'nhat-ky' ? (
+            <History c={c} version={version} />
           ) : agent ? (
             <Chat c={c} a={agent} version={version} />
           ) : !group.accounts.length && !group.feed.length ? (
@@ -254,13 +276,14 @@ function Sidebar({ c, view, id, unread }: { c: Ctx; view: string; id?: string; u
     ['', 'Bảng tin', NewspaperIcon],
     ['can-ban', 'Cần bạn', InboxIcon],
     ['may', 'Máy', LaptopIcon],
+    ['nhat-ky', 'Nhật ký', HistoryIcon],
   ];
   const row = 'hover:bg-accent flex items-center gap-3 rounded-md px-2 aria-[current=page]:bg-accent';
   const groups = c.group.nodes
     .map((n) => ({
       n,
       list: c.group.accounts.filter(
-        (a) => a.nodeId === n.id && `${a.handle} ${TOOL[a.tool]} ${n.name}`.toLowerCase().includes(q),
+        (a) => a.nodeId === n.id && `${a.handle} ${toolName(a.tool)} ${n.name}`.toLowerCase().includes(q),
       ),
     }))
     .filter((g) => g.list.length);
@@ -313,7 +336,7 @@ function Sidebar({ c, view, id, unread }: { c: Ctx; view: string; id?: string; u
                     {a.handle}
                   </span>
                   <span className="text-muted-foreground block truncate text-xs">
-                    {a.status === 'busy' && a.activity ? a.activity : `${TOOL[a.tool]}, ${statusOf(a).toLowerCase()}`}
+                    {a.status === 'busy' && a.activity ? a.activity : `${toolName(a.tool)}, ${statusOf(a).toLowerCase()}`}
                   </span>
                 </span>
                 {unread.has(a.id) && (
@@ -330,7 +353,7 @@ function Sidebar({ c, view, id, unread }: { c: Ctx; view: string; id?: string; u
         )}
       </div>
       <NoticeButton />
-      <Button variant="outline" disabled={act.busy} onClick={act.on(() => api('ui.pauseAll', { on: !c.group.pausedAll }))}>
+      <Button variant="outline" disabled={act.busy} onClick={act.on(() => hub('group.pause', { on: !c.group.pausedAll }))}>
         {c.group.pausedAll ? (
           <>
             <PlayIcon />

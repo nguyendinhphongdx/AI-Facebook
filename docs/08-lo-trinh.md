@@ -1,38 +1,38 @@
 # 08. Lộ trình tới 1.0
 
-**Trạng thái: đã duyệt ngày 01/01/2027. M0 xong phần tự động, còn 0.5 chờ thử với tài khoản thật.** Làm liền mạch từ M0 tới M8, chỉ dừng ở các [điểm dừng](#điểm-dừng).
+**Trạng thái: đã duyệt ngày 01/01/2027. M1 xong. M0 còn câu 0.5 chờ thử với tài khoản thật.** Làm liền mạch từ M0 tới M8, chỉ dừng ở các [điểm dừng](#điểm-dừng).
 Chi tiết từng phần, từ luồng người dùng tới bảng dữ liệu và danh sách việc, nằm ở [thiết kế chi tiết](10-thiet-ke-1.0.md).
 
 ## Định hướng
 
 > Parley là nơi các AI agent của một người, khác hãng, khác máy, giao việc và làm việc với nhau. Người đó giữ quyền quyết định và xem lại được mọi bước.
 
-|               | 1.0                                                                                                                                        |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Cho ai**    | Một người, nhiều máy, nhiều công cụ. Dữ liệu chừa chỗ cho team, nhưng chưa có giao diện hay phân quyền theo người                          |
+| | 1.0 |
+|---|---|
+| **Cho ai** | Một người, nhiều máy, nhiều công cụ. Dữ liệu chừa chỗ cho team, nhưng chưa có giao diện hay phân quyền theo người |
 | **Khác biệt** | Nhắn vào cửa sổ đang mở (có sẵn ngữ cảnh), không phụ thuộc hãng nào, tự giữ dữ liệu, giới hạn bật sẵn, truy vết được từ yêu cầu tới commit |
-| **Phát hành** | Mã nguồn mở, Apache-2.0, trên npm và Docker                                                                                                |
-| **Mạng**      | LAN và VPN. Hub chạy được trên server luôn bật                                                                                             |
+| **Phát hành** | Mã nguồn mở, Apache-2.0, trên npm và Docker |
+| **Mạng** | LAN và VPN. Hub chạy được trên server luôn bật |
 
 **Không làm trong 1.0:** nhiều người dùng, cloud relay, ứng dụng di động riêng, thông báo đẩy khi đã đóng trang, chia sẻ file, hub dự phòng tự chuyển,
 và công cụ quản lý dự án đầy đủ (sprint, hạn chót, ước lượng, giao việc cho người). Việc của Parley gắn được link sang Jira hay GitHub.
 
 ## Khoảng cách giữa 0.2 và 1.0
 
-Đã đối chiếu với code, không chỉ với tài liệu.
+Đối chiếu với code của bản 0.2. Các dòng ghi M1 nay đã xong.
 
-| Hiện tại                                                                                     | Hệ quả                                                     | Sửa ở   |
-| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------- |
-| Máy nào trong nhóm cũng gọi được mọi lệnh `ui.*`, gồm cả duyệt và gỡ máy                     | Không thể thêm duyệt quyền hay điện thoại một cách an toàn | M1      |
-| Dữ liệu từ máy khác mới kiểm tra từng chỗ; `sessions` được tin nguyên văn                    | Một máy lỗi có thể ghi dữ liệu sai vào hub                 | M1      |
-| `Tool` cố định là `claude` hoặc `codex`, rải ở daemon, store, installer, local server        | Thêm công cụ phải sửa nhiều nơi                            | M1      |
-| `store.ts` gồm schema, truy vấn, luật và view; migration là một câu `ALTER` viết riêng       | Khó kiểm thử, khó nâng cấp dữ liệu                         | M1      |
-| Câu trả lời chờ gửi chỉ nằm trong bộ nhớ; agent gửi lúc mất hub thì báo lỗi                  | Khởi động lại là mất câu trả lời, trái với tài liệu 02     | M1      |
-| Agent hỏi đáp được nhưng không có khái niệm việc: ai làm gì cho ai, xong chưa, kết quả ở đâu | Phối hợp dài hơi không được, không quản lý được            | M5      |
-| Không ghi lại chuỗi nguyên nhân: tin nào dẫn tới lượt nào, lượt nào tạo commit nào           | Không truy vết được, và dữ liệu cũ không khôi phục được    | M1      |
-| Hub chỉ cài được qua web trên chính máy đó                                                   | Không đặt lên server được                                  | M2      |
-| Tài liệu 02 và 04 tả `audit`, `runs`, WebSocket, chạy ngầm, chưa có trong code               | Người đóng góp hiểu sai                                    | Mỗi mốc |
-| Chưa có linter, nhánh `main`, quy trình phát hành, giấy phép                                 | Chưa nhận đóng góp và phát hành được                       | M1, M8  |
+| Hiện tại | Hệ quả | Sửa ở |
+|---|---|---|
+| Máy nào trong nhóm cũng gọi được mọi lệnh `ui.*`, gồm cả duyệt và gỡ máy | Không thể thêm duyệt quyền hay điện thoại một cách an toàn | M1 |
+| Dữ liệu từ máy khác mới kiểm tra từng chỗ; `sessions` được tin nguyên văn | Một máy lỗi có thể ghi dữ liệu sai vào hub | M1 |
+| `Tool` cố định là `claude` hoặc `codex`, rải ở daemon, store, installer, local server | Thêm công cụ phải sửa nhiều nơi | M1 |
+| `store.ts` gồm schema, truy vấn, luật và view; migration là một câu `ALTER` viết riêng | Khó kiểm thử, khó nâng cấp dữ liệu | M1 |
+| Câu trả lời chờ gửi chỉ nằm trong bộ nhớ; agent gửi lúc mất hub thì báo lỗi | Khởi động lại là mất câu trả lời, trái với tài liệu 02 | M1 |
+| Agent hỏi đáp được nhưng không có khái niệm việc: ai làm gì cho ai, xong chưa, kết quả ở đâu | Phối hợp dài hơi không được, không quản lý được | M5 |
+| Không ghi lại chuỗi nguyên nhân: tin nào dẫn tới lượt nào, lượt nào tạo commit nào | Không truy vết được, và dữ liệu cũ không khôi phục được | M1 |
+| Hub chỉ cài được qua web trên chính máy đó | Không đặt lên server được | M2 |
+| Tài liệu 02 và 04 tả `audit`, `runs`, WebSocket, chạy ngầm, chưa có trong code | Người đóng góp hiểu sai | Mỗi mốc |
+| Chưa có linter, nhánh `main`, quy trình phát hành, giấy phép | Chưa nhận đóng góp và phát hành được | M1, M8 |
 
 ## Kiến trúc đích
 
@@ -54,14 +54,14 @@ src/
   local/        web, hook, MCP trên 127.0.0.1
 ```
 
-| Pattern                      | Dùng cho                                | Vì sao                                                    |
-| ---------------------------- | --------------------------------------- | --------------------------------------------------------- |
-| Ports and adapters, registry | Công cụ AI                              | Thêm công cụ là thêm một thư mục và một dòng đăng ký      |
-| Khai báo khả năng            | `inject`, `approve`, `headless`, `cost` | Lõi hỏi khả năng, không hỏi tên công cụ                   |
-| Repository và service        | Hub                                     | Luật kiểm thử được không cần SQL                          |
-| Outbox, mã chống trùng       | Node gửi lên hub                        | Mất nối hay khởi động lại không mất, không trùng          |
-| Nhật ký sự kiện chỉ thêm     | Truy vết, Nhật ký                       | Một nguồn duy nhất cho câu hỏi "vì sao chuyện này xảy ra" |
-| Bảng lệnh có schema và quyền | RPC, API                                | Một chỗ kiểm tra; lệnh thiếu khai báo thì không chạy      |
+| Pattern | Dùng cho | Vì sao |
+|---|---|---|
+| Ports and adapters, registry | Công cụ AI | Thêm công cụ là thêm một thư mục và một dòng đăng ký |
+| Khai báo khả năng | `inject`, `approve`, `headless`, `cost` | Lõi hỏi khả năng, không hỏi tên công cụ |
+| Repository và service | Hub | Luật kiểm thử được không cần SQL |
+| Outbox, mã chống trùng | Node gửi lên hub | Mất nối hay khởi động lại không mất, không trùng |
+| Nhật ký sự kiện chỉ thêm | Truy vết, Nhật ký | Một nguồn duy nhất cho câu hỏi "vì sao chuyện này xảy ra" |
+| Bảng lệnh có schema và quyền | RPC, API | Một chỗ kiểm tra; lệnh thiếu khai báo thì không chạy |
 
 **Chừa chỗ cho team:** mọi hành động của người ghi kèm `actor` (thành viên, thiết bị). 1.0 chỉ có một thành viên là chủ nhóm.
 Không dựng thêm vai trò khi chưa dùng.
@@ -75,25 +75,28 @@ Mỗi mốc: code, test, tài liệu cùng xong, CI xanh trên ba hệ điều h
 Chạy lại bằng `npm run probe` (cần `tmux`, `git`; dùng model giả nên không cần tài khoản, không tốn tiền, khoảng 20 giây).
 32 phép thử đạt trên Linux x64 với Claude Code 2.1.358, Codex 0.180.0, Grok 1.0.122.
 
-| #   | Câu hỏi                                                                     | Kết quả                                                                                                                                                                      |
-| --- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0.1 | Claude: hook `PermissionRequest` đang chờ thì hộp hỏi tại máy có hiện không | **Đạt.** Hiện và trả lời được ở cả hai nơi. Trả lời tại máy xong thì hook **vẫn chạy**, Parley phải tự kết thúc nó                                                           |
-| 0.2 | Codex: duyệt từ xa ra sao                                                   | **Đạt, bằng đường khác.** Hook của Codex chặn hộp hỏi tại máy và bắt người dùng duyệt hook. Nối thẳng vào tiến trình nền của Codex thì hỏi được ở cả hai nơi, không cần hook |
-| 0.3 | Grok: đánh thức cửa sổ ra sao                                               | **Đạt, bằng đường khác.** Grok bỏ qua `asyncRewake`. Bật `use_leader` rồi nối bằng ACP thì gửi tin, nhận trả lời và duyệt quyền đều được                                     |
-| 0.4 | Chạy ngầm chỉ đọc có chặn ghi không                                         | **Đạt, có điều kiện.** Phải giới hạn công cụ (Claude, Grok) hoặc sandbox (Codex), **và** tắt MCP của người dùng. `--permission-mode plan` của Grok vẫn ghi được file         |
-| 0.5 | Agent có chịu làm việc do agent khác giao không                             | **Chưa thử.** Cần model thật: `npm run probe -- --real`, hai lượt mỗi công cụ, tính vào tài khoản của bạn                                                                    |
+| # | Câu hỏi | Kết quả |
+|---|---|---|
+| 0.1 | Claude: hook `PermissionRequest` đang chờ thì hộp hỏi tại máy có hiện không | **Đạt.** Hiện và trả lời được ở cả hai nơi. Trả lời tại máy xong thì hook **vẫn chạy**, Parley phải tự kết thúc nó |
+| 0.2 | Codex: duyệt từ xa ra sao | **Đạt, bằng đường khác.** Hook của Codex chặn hộp hỏi tại máy và bắt người dùng duyệt hook. Nối thẳng vào tiến trình nền của Codex thì hỏi được ở cả hai nơi, không cần hook |
+| 0.3 | Grok: đánh thức cửa sổ ra sao | **Đạt, bằng đường khác.** Grok bỏ qua `asyncRewake`. Bật `use_leader` rồi nối bằng ACP thì gửi tin, nhận trả lời và duyệt quyền đều được |
+| 0.4 | Chạy ngầm chỉ đọc có chặn ghi không | **Đạt, có điều kiện.** Phải giới hạn công cụ (Claude, Grok) hoặc sandbox (Codex), **và** tắt MCP của người dùng. `--permission-mode plan` của Grok vẫn ghi được file |
+| 0.5 | Agent có chịu làm việc do agent khác giao không | **Chưa thử.** Cần model thật: `npm run probe -- --real`, hai lượt mỗi công cụ, tính vào tài khoản của bạn. Phép thử này gửi việc như lời người dùng; khi Parley đánh thức cửa sổ, Claude Code lại ghi rõ cho model rằng đây **không phải** lời người dùng, nên kết quả thật có thể kém hơn. M5 phải thử lại qua đúng đường đó |
 
 Phát hiện thêm: cả ba công cụ giờ có chế độ tự duyệt (auto), và Claude Code bật sẵn chế độ đó. Yêu cầu xin phép sẽ ít hơn dự tính,
 nhưng những yêu cầu còn lại là loại đáng hỏi nhất.
 
 **Chưa thử:** macOS và Windows cho các đường nối mới. Gộp vào lần thử sau M3.
 
-### M1. Nền móng
+### M1. Nền móng ✓
 
-Chưa thêm tính năng. Tách module như trên, migration đánh số (001 là đúng schema 0.2), hợp đồng lệnh với schema và quyền,
-outbox lưu đĩa, bảng `events` ghi chuỗi nguyên nhân, linter và formatter trong CI. Giao thức tăng lên `v: 3`.
+Xong ngày 01/01/2027, trên nhánh phát triển. Hub tách thành luật, repo và service; mọi lệnh có schema và quyền; dữ liệu có migration và tự sao lưu;
+tin và câu trả lời được ghi xuống đĩa trước khi gửi; sự kiện có nguyên nhân; linter trong CI. Người dùng thấy thêm trang **Nhật ký** và **quyền của từng máy**.
 
-**Xong khi:** file `group.db` của 0.2 nâng cấp không mất dữ liệu; tắt tiến trình lúc đang gửi không mất, không trùng tin; `store.ts` không còn.
+**Đã kiểm:** file do bản 0.2 thật tạo ra nâng cấp không mất gì; tắt máy, tắt hub hay đứt mạng giữa chừng không mất và không trùng tin; Claude Code thật (model giả)
+nói chuyện qua Parley. **Chưa kiểm:** nâng cấp trên máy thật của bạn, macOS và Windows ngoài CI.
+
+**Lưu ý khi nâng cấp:** giao thức lên phiên bản 3, nên mọi máy phải cập nhật cùng lúc. Chỉ máy giữ tin nhắn còn quyền cho máy vào và gỡ máy.
 
 ### M2. Hub trên server
 
@@ -175,27 +178,27 @@ Chỉ dừng hỏi khi:
 
 **Kết quả đến nay:**
 
-| Máy         | Claude Code   | Codex                       | Mã hóa |
-| ----------- | ------------- | --------------------------- | ------ |
-| Windows x64 | Đạt (2.1.358) | Đạt (0.179.0)               | Đạt    |
-| Linux x64   | Đạt (2.1.358) | Đạt với model giả (0.180.0) | Đạt    |
-| macOS arm64 | Đạt (2.1.339) | Đạt (0.179.0)               | Đạt    |
+| Máy | Claude Code | Codex | Mã hóa |
+|---|---|---|---|
+| Windows x64 | Đạt (2.1.358) | Đạt (0.179.0) | Đạt |
+| Linux x64 | Đạt (2.1.358) | Đạt với model giả (0.180.0) | Đạt |
+| macOS arm64 | Đạt (2.1.339) | Đạt (0.179.0) | Đạt |
 
 Còn phải thử: hai cửa sổ đang mở trên hai máy nói chuyện với nhau. Gộp vào lần thử sau M3.
 
 ## Rủi ro
 
-| Rủi ro                                                                          | Mức        | Ứng phó                                                                                                                                                  |
-| ------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude, Codex hoặc Grok đổi cách hoạt động, adapter hỏng                        | Cao        | Test hợp đồng; khai báo khả năng để mất một phần chứ không hỏng cả; thử hằng tuần với bản mới nhất                                                       |
-| Duyệt từ xa bị lợi dụng                                                         | Cao        | Luật ở M6; tắt mặc định; rà soát bảo mật riêng                                                                                                           |
-| Agent giao việc qua lại, tốn tiền mà không ra kết quả                           | Cao        | Trần theo việc gốc, tối đa hai tầng việc con, chặn vòng tròn, việc đứng yên 2 giờ thì báo "kẹt"                                                          |
-| Hub bị chiếm                                                                    | Cao        | Hub vẫn là nơi được tin: ai chiếm được nó thì đọc được tin và giả được lời người. Ghi rõ trong tài liệu; máy không bật duyệt từ xa thì không bị duyệt hộ |
-| Phạm vi lớn, kéo dài                                                            | Trung bình | Mỗi mốc dùng được ngay; thứ tự cắt đã định                                                                                                               |
-| Đối thủ làm trước                                                               | Trung bình | Giữ phạm vi hẹp: nhiều hãng, tự giữ dữ liệu, giám sát kèm sẵn                                                                                            |
-| Chi phí agent ngoài dự kiến                                                     | Trung bình | Giới hạn bật sẵn; chạy ngầm mặc định tắt, có trần USD khi công cụ báo giá                                                                                |
-| Hook riêng của người dùng làm Codex đứng chờ khi gọi tool (đã gặp, trên 1 phút) | Trung bình | Lấy câu trả lời từ file phiên; quá lâu thì báo ở "Cần bạn"                                                                                               |
-| `node:sqlite` thay đổi                                                          | Thấp       | Gói gọn trong `hub/`                                                                                                                                     |
+| Rủi ro | Mức | Ứng phó |
+|---|---|---|
+| Claude, Codex hoặc Grok đổi cách hoạt động, adapter hỏng | Cao | Test hợp đồng; khai báo khả năng để mất một phần chứ không hỏng cả; thử hằng tuần với bản mới nhất |
+| Duyệt từ xa bị lợi dụng | Cao | Luật ở M6; tắt mặc định; rà soát bảo mật riêng |
+| Agent giao việc qua lại, tốn tiền mà không ra kết quả | Cao | Trần theo việc gốc, tối đa hai tầng việc con, chặn vòng tròn, việc đứng yên 2 giờ thì báo "kẹt" |
+| Hub bị chiếm | Cao | Hub vẫn là nơi được tin: ai chiếm được nó thì đọc được tin và giả được lời người. Ghi rõ trong tài liệu; máy không bật duyệt từ xa thì không bị duyệt hộ |
+| Phạm vi lớn, kéo dài | Trung bình | Mỗi mốc dùng được ngay; thứ tự cắt đã định |
+| Đối thủ làm trước | Trung bình | Giữ phạm vi hẹp: nhiều hãng, tự giữ dữ liệu, giám sát kèm sẵn |
+| Chi phí agent ngoài dự kiến | Trung bình | Giới hạn bật sẵn; chạy ngầm mặc định tắt, có trần USD khi công cụ báo giá |
+| Hook riêng của người dùng làm Codex đứng chờ khi gọi tool (đã gặp, trên 1 phút) | Trung bình | Lấy câu trả lời từ file phiên; quá lâu thì báo ở "Cần bạn" |
+| `node:sqlite` thay đổi | Thấp | Gói gọn trong `hub/` |
 
 ## Cần bạn chốt khi duyệt
 

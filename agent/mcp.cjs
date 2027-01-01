@@ -1,8 +1,8 @@
 // MCP server (stdio) that Claude Code and Codex start. It only forwards to the
 // Parley running on this machine. No dependencies, so it works from any folder.
-const fs = require('fs');
-const http = require('http');
-const path = require('path');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
 
 const tool = process.argv[2];
 const text = (description) => ({ type: 'string', description });
@@ -103,7 +103,7 @@ async function handle(m) {
     return {
       protocolVersion: m.params?.protocolVersion ?? '2025-06-18',
       capabilities: { tools: {} },
-      serverInfo: { name: 'parley', version: '0.2.0' },
+      serverInfo: { name: 'parley', version: '0.3.0' },
       instructions:
         "Parley connects this user's AI agents across machines and tools: Claude Code and Codex windows, each named after its project. " +
         'When the user mentions another agent, project, window or machine to ask or tell something, use find_agents and send_message here. ' +
@@ -140,10 +140,10 @@ process.stdin
   .setEncoding('utf8')
   .on('data', (d) => {
     buffer += d;
-    for (let i; (i = buffer.indexOf('\n')) >= 0; ) {
-      const line = buffer.slice(0, i).trim();
-      buffer = buffer.slice(i + 1);
-      if (!line) continue;
+    const lines = buffer.split('\n');
+    buffer = lines.pop();
+    for (const line of lines) {
+      if (!line.trim()) continue;
       let m;
       try {
         m = JSON.parse(line);
@@ -151,7 +151,7 @@ process.stdin
         continue;
       }
       if (m.id === undefined || !m.method) continue;
-      const send = (r) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: m.id, ...r }) + '\n');
+      const send = (r) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id: m.id, ...r })}\n`);
       handle(m).then(
         (result) => send({ result }),
         (e) => send({ error: { code: e.code ?? -32603, message: e.message } }),

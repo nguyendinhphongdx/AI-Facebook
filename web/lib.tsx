@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode, useState } from 'react';
-import type { Account, Group, Message, State } from './api.ts';
+import { toolName } from '../src/protocol/model.ts';
+import type { Account, Group, Message, Scope, State } from './api.ts';
 import { cn } from './ui/cn.ts';
 
 /** Runs one action at a time and shows what went wrong beside it. */
@@ -28,7 +29,7 @@ export function useAct() {
   };
 }
 
-export const TOOL = { claude: 'Claude', codex: 'Codex' } as const;
+export { toolName };
 export const STATUS = { idle: 'Rảnh', busy: 'Đang làm', ask: 'Cần bạn', stopped: 'Bạn vừa ngắt', offline: 'Đã đóng' } as const;
 export const statusOf = (a: Account) => (a.paused ? 'Đang nghỉ' : a.runs >= a.cap ? 'Hết lượt hôm nay' : STATUS[a.status]);
 
@@ -45,6 +46,8 @@ export interface Ctx {
   group: Group;
   who: (id: string) => Account | undefined;
   machine: (id: string) => string;
+  /** Whether the person may do this from here. The hub decides in the end; this only spares them a refusal. */
+  can: (scope: Scope) => boolean;
 }
 /** What has been read, kept in this browser. */
 const KEY = 'parley-read';

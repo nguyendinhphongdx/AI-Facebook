@@ -1,7 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
+import { writePrivate } from '../storage/private-file.ts';
 
 export interface Config {
   id: string;
@@ -19,12 +20,6 @@ export interface Config {
 }
 
 export const defaultHome = () => process.env.PARLEY_HOME ?? join(homedir(), '.parley');
-
-export function writePrivate(path: string, data: string): void {
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  writeFileSync(`${path}.tmp`, data, { mode: 0o600 });
-  renameSync(`${path}.tmp`, path);
-}
 
 export function loadConfig(home: string): Config {
   const fresh: Config = {

@@ -1,6 +1,6 @@
 {
   "name": "parley-hub",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Mạng nội bộ để các AI agent khác hãng, khác máy nhắn tin cho nhau",
   "license": "UNLICENSED",
@@ -17,7 +17,7 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "build": "tsc && tsc -p web && tsc -p scripts && node web/build.mjs",
+    "build": "tsc && tsc -p web && tsc -p scripts && tsc -p test && node web/build.mjs",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
     "check": "biome check",
     "fix": "biome check --write",

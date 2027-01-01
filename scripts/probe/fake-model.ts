@@ -26,7 +26,7 @@ const textOf = (content: unknown): string =>
       ? content.map((c) => (typeof c === 'string' ? c : (c?.text ?? ''))).join('\n')
       : '';
 
-function readTurn(path: string, body: any): Turn {
+function readTurn(_path: string, body: any): Turn {
   const items: any[] = body.messages ?? body.input ?? [];
   let said = '';
   let result: string | null = null;
@@ -95,7 +95,10 @@ export function startFakeModel(): Promise<FakeModel> {
       resolve({
         url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
         requests,
-        close: () => (server.closeAllConnections(), server.close()),
+        close: () => {
+          server.closeAllConnections();
+          server.close();
+        },
       }),
     ),
   );

@@ -1,7 +1,7 @@
 import { ArrowRightLeftIcon, PanelRightIcon, SendHorizontalIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { type Account, api, type Message as Msg } from './api.ts';
-import { AgentAvatar, ago, type Ctx, nameOf, Rich, statusOf, TOOL, useAct, whereIs } from './lib.tsx';
+import { type Account, hub, type Message as Msg } from './api.ts';
+import { AgentAvatar, ago, type Ctx, nameOf, Rich, statusOf, toolName, useAct, whereIs } from './lib.tsx';
 import { Bubble, BubbleContent } from './ui/bubble.tsx';
 import { Button } from './ui/button.tsx';
 import { Checkbox } from './ui/checkbox.tsx';
@@ -24,18 +24,21 @@ export function Compose({
   placeholder: string;
   note?: (text: string) => string;
   action: string;
-  send: (text: string) => Promise<unknown>;
+  /** `clientId` stays the same when the person tries again, so a message is never sent twice. */
+  send: (text: string, clientId: string) => Promise<unknown>;
   autoFocus?: boolean;
 }) {
   const [text, setText] = useState('');
+  const [clientId, setClientId] = useState(() => crypto.randomUUID());
   const act = useAct();
   return (
     <form
       className="flex flex-col gap-2"
       onSubmit={act.on(async () => {
         if (!text.trim()) return;
-        await send(text);
+        await send(text, clientId);
         setText('');
+        setClientId(crypto.randomUUID());
       })}
     >
       <div className="border-input focus-within:border-ring focus-within:ring-ring/50 bg-card flex flex-col rounded-lg border shadow-xs focus-within:ring-3">
@@ -46,7 +49,10 @@ export function Compose({
           autoFocus={autoFocus}
           rows={1}
           className="max-h-48 min-h-11 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent"
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setClientId(crypto.randomUUID());
+          }}
           onKeyDown={(e) => {
             // Vietnamese keyboards use Enter to finish a word.
             if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
@@ -69,12 +75,18 @@ export function Compose({
   );
 }
 
+export const ReadOnly = () => (
+  <p className="text-muted-foreground rounded-lg border px-4 py-3">
+    Từ máy này bạn chỉ xem được. Cấp quyền nhắn tin ở trang Máy, trên máy giữ tin nhắn.
+  </p>
+);
+
 export function Chat({ c, a, version }: { c: Ctx; a: Account; version: number }) {
   const [list, setList] = useState<{ id: string; messages: Msg[] } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let live = true;
-    api<Msg[]>('ui.conversation', { account: a.id }).then(
+    hub('conversations.get', { account: a.id }).then(
       (messages) => live && setList({ id: a.id, messages }),
       () => {},
     );
@@ -107,7 +119,7 @@ export function Chat({ c, a, version }: { c: Ctx; a: Account; version: number })
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-base font-semibold">{a.handle}</h1>
           <p className="text-muted-foreground truncate">
-            {TOOL[a.tool]} trên {c.machine(a.nodeId)}. {note}
+            {toolName(a.tool)} trên {c.machine(a.nodeId)}. {note}
           </p>
         </div>
         <AskOther key={a.id} c={c} a={a} />
@@ -120,7 +132,7 @@ export function Chat({ c, a, version }: { c: Ctx; a: Account; version: number })
               <p className="text-muted-foreground">Chưa có tin nào. Hỏi {a.handle} về dự án nó đang mở, hoặc giao việc cho nó.</p>
               <Button
                 variant="outline"
-                onClick={() => void api('ui.send', { account: a.id, text: 'Bạn đang làm việc gì? Trả lời trong 2 câu.' })}
+                onClick={() => void hub('messages.send', { account: a.id, text: 'Bạn đang làm việc gì? Trả lời trong 2 câu.' })}
               >
                 Hỏi nó đang làm gì
               </Button>
@@ -132,13 +144,17 @@ export function Chat({ c, a, version }: { c: Ctx; a: Account; version: number })
         </div>
       </div>
       <div className="mx-auto w-full max-w-3xl px-4 pb-4 md:px-6">
-        <Compose
-          key={a.id}
-          label={`Nhắn cho ${a.handle}`}
-          placeholder={`Nhắn cho ${a.handle}`}
-          action="Gửi"
-          send={(text) => api('ui.send', { account: a.id, text })}
-        />
+        {c.can('send') ? (
+          <Compose
+            key={a.id}
+            label={`Nhắn cho ${a.handle}`}
+            placeholder={`Nhắn cho ${a.handle}`}
+            action="Gửi"
+            send={(text, clientId) => hub('messages.send', { account: a.id, text, clientId })}
+          />
+        ) : (
+          <ReadOnly />
+        )}
       </div>
     </section>
   );
@@ -198,7 +214,7 @@ function AskOther({ c, a }: { c: Ctx; a: Account }) {
         <form
           className="flex flex-col gap-4"
           onSubmit={act.on(async () => {
-            await api('ui.send', {
+            await hub('messages.send', {
               account: a.id,
               text: `Dùng Parley hỏi agent "${other.handle}" câu dưới đây, chờ trả lời rồi tóm tắt ngắn cho tôi. Chỉ hỏi thông tin, không nhờ nó sửa gì.\n\n${text}`,
             });
@@ -214,7 +230,7 @@ function AskOther({ c, a }: { c: Ctx; a: Account }) {
             >
               {others.map((x) => (
                 <option key={x.id} value={x.id}>
-                  {x.handle} ({TOOL[x.tool]} trên {c.machine(x.nodeId)})
+                  {x.handle} ({toolName(x.tool)} trên {c.machine(x.nodeId)})
                 </option>
               ))}
             </select>
@@ -236,7 +252,8 @@ function AskOther({ c, a }: { c: Ctx; a: Account }) {
 function Details({ c, a }: { c: Ctx; a: Account }) {
   const [cap, setCap] = useState<number | null>(null);
   const act = useAct();
-  const change = (set: object) => api('ui.account', { id: a.id, ...set });
+  const change = (set: { cap?: number; allowAgents?: boolean }) => hub('accounts.update', { id: a.id, ...set });
+  const mayLimit = c.can('manage') || a.nodeId === c.state.id;
   const fact = (name: string, value: string) => (
     <div className="flex flex-col gap-0.5">
       <dt className="text-muted-foreground">{name}</dt>
@@ -258,7 +275,7 @@ function Details({ c, a }: { c: Ctx; a: Account }) {
         </SheetHeader>
         <div className="flex flex-col gap-6 px-4 pb-6">
           <dl className="flex flex-col gap-4">
-            {fact('Công cụ', `${TOOL[a.tool]} trên ${c.machine(a.nodeId)}`)}
+            {fact('Công cụ', `${toolName(a.tool)} trên ${c.machine(a.nodeId)}`)}
             {fact('Thư mục', a.cwd)}
             {fact('Trong 24 giờ qua', `Được gọi ${a.runs} lần`)}
           </dl>
@@ -271,6 +288,7 @@ function Details({ c, a }: { c: Ctx; a: Account }) {
               min={0}
               max={500}
               step={10}
+              disabled={!mayLimit}
               value={[cap ?? a.cap]}
               onValueChange={([v]) => setCap(v!)}
               onValueCommit={([v]) =>
@@ -287,6 +305,7 @@ function Details({ c, a }: { c: Ctx; a: Account }) {
               <Checkbox
                 className="mt-0.5"
                 checked={a.allowAgents}
+                disabled={!mayLimit}
                 onCheckedChange={(v) => void act.on(() => change({ allowAgents: v === true }))()}
               />
               <span>
@@ -297,7 +316,11 @@ function Details({ c, a }: { c: Ctx; a: Account }) {
               </span>
             </label>
           )}
-          <Button variant="outline" disabled={act.busy} onClick={act.on(() => change({ paused: !a.paused }))}>
+          <Button
+            variant="outline"
+            disabled={act.busy}
+            onClick={act.on(() => hub('accounts.pause', { id: a.id, on: !a.paused }))}
+          >
             {a.paused ? 'Cho làm tiếp' : 'Cho nghỉ'}
           </Button>
           {act.error}

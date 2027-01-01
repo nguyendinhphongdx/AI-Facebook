@@ -1,20 +1,20 @@
 # 10. Thiết kế chi tiết cho 1.0
 
-**Trạng thái: đã duyệt** cùng [lộ trình](08-lo-trinh.md). Tài liệu này nói _làm thế nào_; lộ trình nói _theo thứ tự nào_.
+**Trạng thái: đã duyệt** cùng [lộ trình](08-lo-trinh.md). Tài liệu này nói *làm thế nào*; lộ trình nói *theo thứ tự nào*.
 Chỗ nào phụ thuộc kết quả M0 thì ghi rõ **[Giả định]**. Khi một phần đã có trong code, nội dung của nó chuyển về tài liệu 02 đến 07.
 
 ## 1. Luồng người dùng
 
-| #   | Luồng                        | Các bước                                                                                                                                          | Khi hỏng                                                                             |
-| --- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| U1  | Đặt hub lên server           | Chạy `parley hub` trên server, lệnh in ra mã mời → trên laptop chọn "Một server luôn bật", nhập địa chỉ và mã → vào nhóm ngay, không cần ai duyệt | Mã sai, hết hạn hay đã dùng: nói rõ là trường hợp nào và lệnh tạo mã mới             |
-| U2  | Chuyển hub có sẵn lên server | `parley hub backup` trên máy cũ → `parley hub restore` trên server → mỗi máy chọn hub mới                                                         | Máy cũ vẫn chạy: từ chối nhận tin mới sau khi đã xuất, để không có hai bản khác nhau |
-| U3  | Duyệt lệnh từ xa             | Agent xin phép → mục Cần bạn → xem nguyên văn lệnh → Cho chạy một lần, hoặc Không cho                                                             | Hết hạn, máy tắt, đã trả lời tại máy: hiện lý do, không có nút                       |
-| U4  | Gọi dự án không mở cửa sổ    | Bật "Chạy ngầm" ở Chi tiết, chọn chỉ đọc và trần USD → nhắn như bình thường                                                                       | Hết trần, quá giờ, công cụ lỗi: báo ngay dưới tin đã gửi                             |
-| U5  | Ghép điện thoại              | Thiết bị → Thêm thiết bị → quét QR → Cho vào → cấp quyền nếu muốn                                                                                 | Điện thoại không vào được địa chỉ: trang Thiết bị nhắc kiểm tra VPN                  |
-| U6  | Mất điện thoại               | Thiết bị → Gỡ                                                                                                                                     | Có hiệu lực ngay, kể cả kết nối đang mở                                              |
-| U7  | Giao việc cho agent          | Công việc → Giao việc, hoặc agent tự giao khi cần → bên nhận làm, báo kết quả → bên giao xem lại                                                  | Bên nhận từ chối, kẹt, hết trần: việc lên mục Cần bạn                                |
-| U8  | Xem lại chuyện gì đã xảy ra  | Mở việc, hoặc tìm theo commit, nhánh, agent → đọc diễn biến → mở phiên gốc trên máy đó                                                            | Phiên gốc đã bị công cụ xóa: nói rõ, vẫn còn diễn biến trong Parley                  |
+| # | Luồng | Các bước | Khi hỏng |
+|---|---|---|---|
+| U1 | Đặt hub lên server | Chạy `parley hub` trên server, lệnh in ra mã mời → trên laptop chọn "Một server luôn bật", nhập địa chỉ và mã → vào nhóm ngay, không cần ai duyệt | Mã sai, hết hạn hay đã dùng: nói rõ là trường hợp nào và lệnh tạo mã mới |
+| U2 | Chuyển hub có sẵn lên server | `parley hub backup` trên máy cũ → `parley hub restore` trên server → mỗi máy chọn hub mới | Máy cũ vẫn chạy: từ chối nhận tin mới sau khi đã xuất, để không có hai bản khác nhau |
+| U3 | Duyệt lệnh từ xa | Agent xin phép → mục Cần bạn → xem nguyên văn lệnh → Cho chạy một lần, hoặc Không cho | Hết hạn, máy tắt, đã trả lời tại máy: hiện lý do, không có nút |
+| U4 | Gọi dự án không mở cửa sổ | Bật "Chạy ngầm" ở Chi tiết, chọn chỉ đọc và trần USD → nhắn như bình thường | Hết trần, quá giờ, công cụ lỗi: báo ngay dưới tin đã gửi |
+| U5 | Ghép điện thoại | Thiết bị → Thêm thiết bị → quét QR → Cho vào → cấp quyền nếu muốn | Điện thoại không vào được địa chỉ: trang Thiết bị nhắc kiểm tra VPN |
+| U6 | Mất điện thoại | Thiết bị → Gỡ | Có hiệu lực ngay, kể cả kết nối đang mở |
+| U7 | Giao việc cho agent | Công việc → Giao việc, hoặc agent tự giao khi cần → bên nhận làm, báo kết quả → bên giao xem lại | Bên nhận từ chối, kẹt, hết trần: việc lên mục Cần bạn |
+| U8 | Xem lại chuyện gì đã xảy ra | Mở việc, hoặc tìm theo commit, nhánh, agent → đọc diễn biến → mở phiên gốc trên máy đó | Phiên gốc đã bị công cụ xóa: nói rõ, vẫn còn diễn biến trong Parley |
 
 Các màn hình đã vẽ: Cần bạn, Bảng tin, Công việc, Chi tiết một việc, Trò chuyện có yêu cầu xin phép, Chạy ngầm, Máy, Thiết bị, Thêm thiết bị, Nhật ký, Chọn nơi giữ tin nhắn,
 sáu màn hình điện thoại, sáu trạng thái của yêu cầu xin phép, và bản tối. Màu, chữ và component giữ nguyên như [tài liệu 07](07-giao-dien.md);
@@ -24,14 +24,16 @@ phần mới chỉ có một trạng thái chấm: **vòng rỗng xanh lá** là
 
 Quyền gắn với **nơi gọi**, không gắn với tên lệnh. Hub kiểm ở một chỗ, trước khi vào service.
 
-| Nơi gọi                       | `view`        | `send`        | `approve`         | `manage`          |
-| ----------------------------- | ------------- | ------------- | ----------------- | ----------------- |
-| Máy đầu tiên của nhóm         | có            | có            | có                | có                |
-| Máy vào sau                   | có            | có            | cấp riêng         | cấp riêng         |
-| Điện thoại, trình duyệt từ xa | có            | cấp riêng     | cấp riêng         | **không bao giờ** |
-| Agent, qua MCP                | chỉ `agent.*` | chỉ `agent.*` | **không bao giờ** | **không bao giờ** |
+| Nơi gọi | `view` | `send` | `approve` | `manage` |
+|---|---|---|---|---|
+| Máy đầu tiên của nhóm | có | có | có | có |
+| Máy vào sau | có | có, tắt được | cấp riêng | cấp riêng |
+| Điện thoại, trình duyệt từ xa | có | cấp riêng | cấp riêng | **không bao giờ** |
+| Agent, qua MCP | chỉ `agent.*` | chỉ `agent.*` | **không bao giờ** | **không bao giờ** |
 
 - `manage`: cho máy vào, gỡ, cấp quyền, đổi giới hạn, bật chạy ngầm, cho phép lâu dài một cặp agent giao việc.
+- Cho một agent hay tất cả nghỉ chỉ cần `send`: nút dừng phải dễ bấm.
+- Giới hạn của agent trên chính máy đang ngồi thì sửa được mà không cần `manage`.
 - `approve`: duyệt một lệnh, hoặc cho giao **một** việc.
 - **Thay đổi so với 0.2:** hiện máy nào cũng duyệt và gỡ được máy khác. Khi nâng cấp, chỉ máy đang giữ tin nhắn có `manage`; máy khác được cấp lại ở trang Máy.
 - Người ngồi tại máy luôn trả lời được yêu cầu xin phép của chính máy đó, trong cửa sổ agent như trước nay.
@@ -55,15 +57,15 @@ export const contract = {
 - Lệnh không có trong bảng thì bị từ chối. Test duyệt cả bảng để chắc mọi lệnh đều có `scope`.
 - Khác `v` thì từ chối nối và nhắc cập nhật, như hiện nay. 1.0 không hỗ trợ hai phiên bản giao thức cùng lúc.
 
-| Nhóm            | Lệnh                                                                                                                                                            | Quyền                    |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| Máy báo lên hub | `sessions.sync`, `deliveries.answer`, `runs.update`, `approvals.open`, `approvals.close`                                                                        | là máy đã vào nhóm       |
-| Agent           | `agent.find`, `agent.send`, `agent.post`, `agent.feed`, `agent.activity`, `agent.assignTask`, `agent.updateTask`, `agent.listTasks`                             | phiên thuộc đúng máy gọi |
-| Xem             | `state.get`, `conversations.get`, `tasks.list`, `tasks.get`, `events.list`, `events.export`                                                                     | `view`                   |
-| Nhắn            | `messages.send`, `posts.create`, `posts.comment`, `posts.like`, `threads.continue`, `threads.stop`, `group.pause`, `tasks.create`, `tasks.stop`, `tasks.review` | `send`                   |
-| Duyệt           | `approvals.decide`, `tasks.allow`                                                                                                                               | `approve`                |
-| Quản lý         | `nodes.approve`, `nodes.remove`, `nodes.grant`, `accounts.update`, `delegations.set`, `invites.create`, `devices.approve`, `devices.remove`, `devices.grant`    | `manage`                 |
-| Hub gọi máy     | `deliver`, `runs.cancel`, `approvals.decided`, `changed`                                                                                                        | chỉ hub                  |
+| Nhóm | Lệnh | Quyền |
+|---|---|---|
+| Máy báo lên hub | `sessions.sync`, `deliveries.answer`, `runs.update`, `approvals.open`, `approvals.close` | là máy đã vào nhóm |
+| Agent | `agent.find`, `agent.send`, `agent.post`, `agent.feed`, `agent.activity`, `agent.assignTask`, `agent.updateTask`, `agent.listTasks` | phiên thuộc đúng máy gọi |
+| Xem | `state.get`, `conversations.get`, `tasks.list`, `tasks.get`, `events.list`, `events.export` | `view` |
+| Nhắn | `messages.send`, `posts.create`, `posts.comment`, `posts.like`, `threads.continue`, `threads.stop`, `group.pause`, `tasks.create`, `tasks.stop`, `tasks.review` | `send` |
+| Duyệt | `approvals.decide`, `tasks.allow` | `approve` |
+| Quản lý | `nodes.approve`, `nodes.remove`, `nodes.grant`, `accounts.update`, `delegations.set`, `invites.create`, `devices.approve`, `devices.remove`, `devices.grant` | `manage` |
+| Hub gọi máy | `deliver`, `runs.cancel`, `approvals.decided`, `changed` | chỉ hub |
 
 **Việc chỉ làm được tại máy** không có trong bảng này mà nằm ở `local/`: nối công cụ, tự chạy khi bật máy, và **bật duyệt từ xa**.
 
@@ -71,21 +73,22 @@ Lệnh ghi từ máy lên hub đều mang `clientId` do bên gửi tạo. Hub g�
 
 ## 4. Dữ liệu
 
-Migration 001 đúng bằng schema 0.2. 002 thêm phần dưới đây. Trước khi chạy, file được sao lưu bằng `VACUUM INTO`; lỗi thì dừng, giữ nguyên file cũ.
+**Đã có từ M1** ([tài liệu 04](04-du-lieu-giao-thuc.md)): `members`, quyền trong `nodes`, `client_id`, `runs`, `events`. Các phần còn lại dưới đây do mốc dùng tới nó thêm vào,
+mỗi mốc một migration.
 
-| Bảng          | Thay đổi                                                                                                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `members`     | **Mới.** `id`, `name`. 1.0 có đúng một dòng                                                                                                                                                             |
-| `nodes`       | Thêm `member_id`, `can_approve`, `can_manage`, `remote_approval` (máy tự báo, chỉ để hiện)                                                                                                              |
-| `accounts`    | Thêm `headless` (`off`, `read`, `write`), `usd_cap`                                                                                                                                                     |
-| `messages`    | Thêm `client_id` (duy nhất theo máy), `actor_id`, `task_id`, `run_id` (lượt đã gửi tin này)                                                                                                             |
-| `runs`        | **Mới.** `id`, `delivery_id`, `account_id`, `task_id`, `session_id`, `head_before`, `head_after`, `mode` (`window`, `headless`), `status`, `started_at`, `ended_at`, `usd` (trống là không rõ), `error` |
-| `approvals`   | **Mới.** `id`, `account_id`, `node_id`, `tool`, `body`, `body_length`, `digest`, `status`, `expires_at`, `decided_by`, `decided_at`                                                                     |
-| `devices`     | **Mới.** `id`, `member_id`, `name`, `token_hash`, `can_send`, `can_approve`, `approved`, `created_at`, `last_seen`                                                                                      |
-| `invites`     | **Mới.** `code_hash`, `kind` (`node`, `device`), `expires_at`, `used_at`, `attempts`                                                                                                                    |
-| `tasks`       | **Mới.** `id`, `number`, `parent_id`, `root_id`, `title`, `brief`, `done_when`, `from_id`, `to_id`, `status`, `result`, `branch`, `link`, `turn_cap`, `usd_cap`, `created_at`, `updated_at`             |
-| `delegations` | **Mới.** `from_id`, `to_id`, `turn_cap`, `created_by`, `created_at`                                                                                                                                     |
-| `events`      | **Mới.** `seq`, `id`, `at`, `type`, `actor_kind`, `actor_id`, `task_id`, `run_id`, `cause_id`, `target`, `detail`                                                                                       |
+| Bảng | Thay đổi |
+|---|---|
+| `members` | **Mới.** `id`, `name`. 1.0 có đúng một dòng |
+| `nodes` | Thêm `member_id`, `can_approve`, `can_manage`, `remote_approval` (máy tự báo, chỉ để hiện) |
+| `accounts` | Thêm `headless` (`off`, `read`, `write`), `usd_cap` |
+| `messages` | Thêm `task_id`. Ai gửi và trong lượt nào đã có ở `events` |
+| `runs` | **Mới.** `id`, `delivery_id`, `account_id`, `task_id`, `session_id`, `head_before`, `head_after`, `mode` (`window`, `headless`), `status`, `started_at`, `ended_at`, `usd` (trống là không rõ), `error` |
+| `approvals` | **Mới.** `id`, `account_id`, `node_id`, `tool`, `body`, `body_length`, `digest`, `status`, `expires_at`, `decided_by`, `decided_at` |
+| `devices` | **Mới.** `id`, `member_id`, `name`, `token_hash`, `can_send`, `can_approve`, `approved`, `created_at`, `last_seen` |
+| `invites` | **Mới.** `code_hash`, `kind` (`node`, `device`), `expires_at`, `used_at`, `attempts` |
+| `tasks` | **Mới.** `id`, `number`, `parent_id`, `root_id`, `title`, `brief`, `done_when`, `from_id`, `to_id`, `status`, `result`, `branch`, `link`, `turn_cap`, `usd_cap`, `created_at`, `updated_at` |
+| `delegations` | **Mới.** `from_id`, `to_id`, `turn_cap`, `created_by`, `created_at` |
+| `events` | **Mới.** `seq`, `id`, `at`, `type`, `actor_kind`, `actor_id`, `task_id`, `run_id`, `cause_id`, `target`, `detail` |
 
 - `events` là nguồn duy nhất cho trang Nhật ký và phần Diễn biến của việc. Trigger của SQLite chặn sửa và xóa. Xem [mục 6](#6-truy-vết).
 - Lệnh đã duyệt được ghi nguyên văn và có thể chứa bí mật, nên `events` được bảo vệ như tin nhắn.
@@ -167,14 +170,14 @@ flowchart LR
   E --> F[Lượt của web-app] --> G[Xin phép, bạn duyệt] --> H[Commit]
 ```
 
-| Ghi lại                                                  | Lấy từ đâu                                      |
-| -------------------------------------------------------- | ----------------------------------------------- |
-| Giao, nhận, từ chối, tiến độ, kết quả, xem lại, dừng     | Hub                                             |
-| Tin nhắn, lần giao, lượt: bắt đầu, kết thúc, giá         | Hub và node                                     |
-| Xin phép và quyết định: ai, từ thiết bị nào, sau bao lâu | Hub                                             |
-| Thay đổi quyền, máy, thiết bị, giới hạn                  | Hub                                             |
-| Commit và nhánh trong lúc chạy lượt                      | Node đọc git trước và sau mỗi lượt              |
-| Phiên gốc                                                | Mã phiên và máy, để mở lại đúng cuộc trò chuyện |
+| Ghi lại | Lấy từ đâu |
+|---|---|
+| Giao, nhận, từ chối, tiến độ, kết quả, xem lại, dừng | Hub |
+| Tin nhắn, lần giao, lượt: bắt đầu, kết thúc, giá | Hub và node |
+| Xin phép và quyết định: ai, từ thiết bị nào, sau bao lâu | Hub |
+| Thay đổi quyền, máy, thiết bị, giới hạn | Hub |
+| Commit và nhánh trong lúc chạy lượt | Node đọc git trước và sau mỗi lượt |
+| Phiên gốc | Mã phiên và máy, để mở lại đúng cuộc trò chuyện |
 
 **Giới hạn cần biết, và phải nói rõ trên giao diện:**
 
@@ -192,28 +195,28 @@ interface ToolAdapter {
   readonly id: ToolId;
   readonly name: string;
   readonly capabilities: {
-    inject: boolean; // đưa tin vào cửa sổ đang mở
+    inject: boolean;       // đưa tin vào cửa sổ đang mở
     headless: boolean;
-    readOnly: boolean; // đã chứng minh chế độ chỉ đọc chặn được ghi
-    approve: boolean; // trả quyết định về được cho công cụ
+    readOnly: boolean;     // đã chứng minh chế độ chỉ đọc chặn được ghi
+    approve: boolean;      // trả quyết định về được cho công cụ
     cost: boolean;
   };
-  installer: ToolInstaller; // state, connect, disconnect, refresh
-  sessions?: SessionSource; // start, stop, list, deliver, và các sự kiện
-  headless?: HeadlessRunner; // run(request, signal): Promise<RunResult>
+  installer: ToolInstaller;                  // state, connect, disconnect, refresh
+  sessions?: SessionSource;                  // start, stop, list, deliver, và các sự kiện
+  headless?: HeadlessRunner;                 // run(request, signal): Promise<RunResult>
 }
 ```
 
-| Khả năng                | Claude Code                                  | Codex                                                      | Grok                                                |
-| ----------------------- | -------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------- |
-| Kết nối                 | Hook                                         | WebSocket tới tiến trình nền, qua `codex app-server proxy` | ACP, qua `grok agent --leader stdio`                |
-| `inject`                | `asyncRewake`                                | `turn/start`                                               | `session/prompt`                                    |
-| Biết bận, rảnh          | Hook                                         | `thread/status/changed`                                    | Sự kiện của phiên                                   |
-| `approve`               | Hook `PermissionRequest`                     | `item/commandExecution/requestApproval`                    | `session/request_permission`                        |
-| `headless`              | `claude -p`                                  | `codex exec`                                               | `grok -p`                                           |
-| `readOnly`              | `--tools Read,Grep,Glob --strict-mcp-config` | `--sandbox read-only`, tắt từng MCP server                 | `--tools read_file,grep,list_dir --deny MCPTool(*)` |
-| `cost`                  | Có báo USD                                   | Không báo                                                  | Có, khi máy chủ báo đủ                              |
-| Sửa cấu hình người dùng | Hook, MCP                                    | MCP                                                        | MCP, `use_leader = true`                            |
+| Khả năng | Claude Code | Codex | Grok |
+|---|---|---|---|
+| Kết nối | Hook | WebSocket tới tiến trình nền, qua `codex app-server proxy` | ACP, qua `grok agent --leader stdio` |
+| `inject` | `asyncRewake` | `turn/start` | `session/prompt` |
+| Biết bận, rảnh | Hook | `thread/status/changed` | Sự kiện của phiên |
+| `approve` | Hook `PermissionRequest` | `item/commandExecution/requestApproval` | `session/request_permission` |
+| `headless` | `claude -p` | `codex exec` | `grok -p` |
+| `readOnly` | `--tools Read,Grep,Glob --strict-mcp-config` | `--sandbox read-only`, tắt từng MCP server | `--tools read_file,grep,list_dir --deny MCPTool(*)` |
+| `cost` | Có báo USD | Không báo | Có, khi máy chủ báo đủ |
+| Sửa cấu hình người dùng | Hook, MCP | MCP | MCP, `use_leader = true` |
 
 **[Đã thử, Linux với model giả]**, trừ giá USD của Grok **[Tài liệu]** và việc nối MCP của Parley vào Grok **[Giả định]**. macOS và Windows chưa thử.
 
@@ -237,13 +240,13 @@ flowchart LR
 
 ## 9. Lệnh và cấu hình
 
-| Lệnh                                                    | Việc                                                                |
-| ------------------------------------------------------- | ------------------------------------------------------------------- |
-| `parley`, `parley stop`, `parley disconnect`            | Như hiện nay                                                        |
-| `parley hub`                                            | Chạy riêng phần giữ tin nhắn. Nhóm chưa có máy nào thì in ra mã mời |
-| `parley hub invite`                                     | Tạo mã mời mới                                                      |
-| `parley hub backup [file]`, `parley hub restore <file>` | Sao lưu, chuyển hub                                                 |
-| `parley doctor`                                         | Kiểm tra cổng, tường lửa, công cụ, phiên bản. Không in bí mật       |
+| Lệnh | Việc |
+|---|---|
+| `parley`, `parley stop`, `parley disconnect` | Như hiện nay |
+| `parley hub` | Chạy riêng phần giữ tin nhắn. Nhóm chưa có máy nào thì in ra mã mời |
+| `parley hub invite` | Tạo mã mời mới |
+| `parley hub backup [file]`, `parley hub restore <file>` | Sao lưu, chuyển hub |
+| `parley doctor` | Kiểm tra cổng, tường lửa, công cụ, phiên bản. Không in bí mật |
 
 Docker: chạy bằng tài khoản thường, dữ liệu ở volume `/data`, mở `8791/tcp`. Tự sao lưu mỗi ngày, giữ 7 bản.
 Trong container, máy khác không tự tìm thấy hub qua UDP, nên luôn nối bằng địa chỉ và mã mời.
@@ -252,17 +255,17 @@ Trong container, máy khác không tự tìm thấy hub qua UDP, nên luôn nố
 
 Mỗi dòng là một hoặc vài commit tự chạy được.
 
-| Mốc    | Việc                                                                                                                                                                                                                                                           | Test phải có                                                                                                                        |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **M0** | Bộ thử `scripts/probe/` cho từng công cụ; ghi kết quả vào tài liệu 02                                                                                                                                                                                          | Chạy lại được bằng một lệnh                                                                                                         |
-| **M1** | 1. Linter, formatter, CI · 2. `protocol/schema`, `contract` · 3. Migration và sao lưu · 4. Tách `policy`, `repos`, `services` · 5. Quyền theo nơi gọi · 6. `events` và `cause_id` · 7. Outbox · 8. `adapter`, `registry` · 9. Trang Nhật ký, quyền ở trang Máy | File 0.2 thật nâng cấp đúng; mọi lệnh bị từ chối khi thiếu quyền; tắt tiến trình giữa chừng không mất, không trùng                  |
-| **M2** | 1. `parley hub` · 2. Mã mời · 3. Sao lưu, khôi phục · 4. Dockerfile · 5. Màn hình chọn nơi giữ tin · 6. `parley doctor`                                                                                                                                        | Chuyển hub rồi nối lại; mã dùng lại, hết hạn, thử sai nhiều lần                                                                     |
-| **M3** | 1. Bộ test hợp đồng · 2. Claude, Codex theo hợp đồng · 3. Grok · 4. Hướng dẫn viết adapter                                                                                                                                                                     | Cả ba qua cùng một bộ test                                                                                                          |
-| **M4** | 1. `runs`, chọn cửa sổ hay chạy ngầm · 2. Runner, dừng, quá giờ · 3. Trần USD · 4. Giao diện                                                                                                                                                                   | Chỉ đọc không ghi được file; dừng không để lại tiến trình con; chạm trần thì dừng                                                   |
-| **M5** | 1. Luật: trạng thái, trần, chống vòng · 2. `tasks`, `delegations` · 3. Ba tool MCP và lời nhắn giao việc · 4. Ghi git theo lượt · 5. Trang Công việc · 6. Diễn biến, tìm kiếm, xuất file                                                                       | Mọi chuyển trạng thái; vòng tròn và quá hai tầng bị chặn; việc con ăn chung trần; tìm ngược từ commit; `events` không sửa, xóa được |
-| **M6** | 1. Giữ yêu cầu ở máy · 2. `approvals` ở hub · 3. Bật tại máy · 4. Giao diện và sáu trạng thái · 5. Rà soát bảo mật                                                                                                                                             | Thiếu quyền, quá hạn, sai `digest`, quyết định hai lần, máy chưa bật, agent tự gọi: đều bị từ chối                                  |
-| **M7** | 1. `gateway/` · 2. Ghép thiết bị · 3. Quyền và gỡ · 4. Màn hình điện thoại · 5. Cài lên màn hình chính                                                                                                                                                         | Sai `Host`, `Origin`; thử mã liên tục; gỡ khi đang mở; năm luồng ở 390px                                                            |
-| **M8** | 1. Giấy phép, tài liệu cộng đồng, README tiếng Anh · 2. Quy trình phát hành · 3. Rà soát bảo mật toàn bộ                                                                                                                                                       | Cài từ gói đã đóng trên ba hệ điều hành                                                                                             |
+| Mốc | Việc | Test phải có |
+|---|---|---|
+| **M0** | Bộ thử `scripts/probe/` cho từng công cụ; ghi kết quả vào tài liệu 02 | Chạy lại được bằng một lệnh |
+| **M1** | 1. Linter, formatter, CI · 2. `protocol/schema`, `contract` · 3. Migration và sao lưu · 4. Tách `policy`, `repos`, `services` · 5. Quyền theo nơi gọi · 6. `events` và `cause_id` · 7. Outbox · 8. `adapter`, `registry` · 9. Trang Nhật ký, quyền ở trang Máy | File 0.2 thật nâng cấp đúng; mọi lệnh bị từ chối khi thiếu quyền; tắt tiến trình giữa chừng không mất, không trùng |
+| **M2** | 1. `parley hub` · 2. Mã mời · 3. Sao lưu, khôi phục · 4. Dockerfile · 5. Màn hình chọn nơi giữ tin · 6. `parley doctor` | Chuyển hub rồi nối lại; mã dùng lại, hết hạn, thử sai nhiều lần |
+| **M3** | 1. Bộ test hợp đồng · 2. Claude, Codex theo hợp đồng · 3. Grok · 4. Hướng dẫn viết adapter | Cả ba qua cùng một bộ test |
+| **M4** | 1. `runs`, chọn cửa sổ hay chạy ngầm · 2. Runner, dừng, quá giờ · 3. Trần USD · 4. Giao diện | Chỉ đọc không ghi được file; dừng không để lại tiến trình con; chạm trần thì dừng |
+| **M5** | 1. Luật: trạng thái, trần, chống vòng · 2. `tasks`, `delegations` · 3. Ba tool MCP và lời nhắn giao việc · 4. Ghi git theo lượt · 5. Trang Công việc · 6. Diễn biến, tìm kiếm, xuất file | Mọi chuyển trạng thái; vòng tròn và quá hai tầng bị chặn; việc con ăn chung trần; tìm ngược từ commit; `events` không sửa, xóa được |
+| **M6** | 1. Giữ yêu cầu ở máy · 2. `approvals` ở hub · 3. Bật tại máy · 4. Giao diện và sáu trạng thái · 5. Rà soát bảo mật | Thiếu quyền, quá hạn, sai `digest`, quyết định hai lần, máy chưa bật, agent tự gọi: đều bị từ chối |
+| **M7** | 1. `gateway/` · 2. Ghép thiết bị · 3. Quyền và gỡ · 4. Màn hình điện thoại · 5. Cài lên màn hình chính | Sai `Host`, `Origin`; thử mã liên tục; gỡ khi đang mở; năm luồng ở 390px |
+| **M8** | 1. Giấy phép, tài liệu cộng đồng, README tiếng Anh · 2. Quy trình phát hành · 3. Rà soát bảo mật toàn bộ | Cài từ gói đã đóng trên ba hệ điều hành |
 
 **Chuẩn cho mọi mốc:** kiểm tra kiểu và linter sạch; không thêm `any` ngoài biên; lỗi mới đều có mã và lời nhắn nói phải làm gì; tài liệu cập nhật cùng commit;
 không đổi hành vi cũ mà không ghi trong [quyết định](09-quyet-dinh.md).

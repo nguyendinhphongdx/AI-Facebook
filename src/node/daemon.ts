@@ -1,26 +1,28 @@
 import { join } from 'node:path';
-import { ClaudeAdapter } from '../adapters/claude.ts';
-import { CodexAdapter } from '../adapters/codex.ts';
-import { Installer } from '../adapters/install.ts';
-import type { Delivery } from '../adapters/prompt.ts';
+import type { ToolAdapter } from '../adapters/adapter.ts';
+import { createAdapters } from '../adapters/registry.ts';
+import { Scripts } from '../adapters/scripts.ts';
+import { Group } from '../hub/group.ts';
 import { Hub } from '../hub/hub.ts';
-import { Store } from '../hub/store.ts';
 import { ipv4, osName } from '../platform.ts';
-import { type Link, linkPair, PublicError, Rpc } from '../protocol/rpc.ts';
+import { ask } from '../protocol/client.ts';
+import { deliverySchema, type Hello, helloSchema, type Input, type Method, type Output } from '../protocol/contract.ts';
+import { isPublic, PublicError } from '../protocol/errors.ts';
+import type { GroupState } from '../protocol/model.ts';
+import { type Link, linkPair, Rpc } from '../protocol/rpc.ts';
+import { object, optional, string } from '../protocol/schema.ts';
 import { dial, groupKey, listen, PAIR } from '../protocol/secure.ts';
+import { Agents } from './agents.ts';
 import { type Config, loadConfig, saveConfig } from './config.ts';
 import { Discovery } from './discovery.ts';
+import { Journal } from './journal.ts';
 
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 export const PEER_PORT = 8791;
 
-interface Hello {
-  v: number;
-  id: string;
-  name: string;
-  os: string;
-  isHub: boolean;
-}
+const greetingSchema = object({ hello: helloSchema });
+/** The answer to asking to join. No key means no. */
+const joinedSchema = object({ key: optional(string({ pattern: /^[0-9a-f]{64}$/ })) });
 
 export interface Options {
   home: string;
@@ -28,7 +30,7 @@ export interface Options {
   /** Null turns discovery off. */
   udpPort?: number | null;
   /** Tests bring their own agents. */
-  watchCodex?: boolean;
+  watchWindows?: boolean;
 }
 
 type Join = 'none' | 'searching' | 'waiting' | 'refused' | 'connected' | 'version';
@@ -37,11 +39,12 @@ type Join = 'none' | 'searching' | 'waiting' | 'refused' | 'connected' | 'versio
 export class Daemon {
   readonly home: string;
   readonly config: Config;
-  readonly claude = new ClaudeAdapter();
-  readonly codex = new CodexAdapter();
-  readonly installer: Installer;
+  readonly adapters: readonly ToolAdapter[];
+  readonly agents: Agents;
   onChange: () => void = () => {};
   private readonly options: Options;
+  private readonly journal: Journal;
+  private group: Group | null = null;
   private hub: Hub | null = null;
   /** The way to the hub, wherever it is. */
   private up: Rpc | null = null;
@@ -50,23 +53,16 @@ export class Daemon {
   private listener: { port: number; close: () => void } | null = null;
   private readonly asking = new Map<string, Rpc>();
   private readonly dialing = new Set<string>();
-  private readonly answers: { id: string; text: string }[] = [];
   private timers: NodeJS.Timeout[] = [];
-  private syncing = false;
   private stopped = false;
 
   constructor(options: Options) {
     this.options = options;
     this.home = options.home;
     this.config = loadConfig(options.home);
-    this.installer = new Installer(options.home);
-    for (const a of [this.claude, this.codex]) {
-      a.onChange = () => this.syncSoon();
-      a.onAnswer = (id, text) => {
-        this.answers.push({ id, text });
-        void this.flushAnswers();
-      };
-    }
+    this.journal = new Journal(join(options.home, 'machine.db'));
+    this.adapters = createAdapters(new Scripts(options.home), this.journal);
+    this.agents = new Agents(this.adapters, this.journal);
   }
 
   get peerPort(): number {
@@ -77,12 +73,12 @@ export class Daemon {
   }
 
   async start(): Promise<void> {
-    if (this.options.watchCodex !== false) this.codex.start();
+    if (this.options.watchWindows !== false) for (const a of this.adapters) a.windows.start();
     if (this.config.groupKey) await this.network();
     if (this.isHub) this.startHub();
     this.timers.push(
       setInterval(() => this.tick(), 3000),
-      setInterval(() => this.sync(), 30_000),
+      setInterval(() => this.agents.sync(), 30_000),
     );
     this.tick();
   }
@@ -90,12 +86,14 @@ export class Daemon {
   stop(): void {
     this.stopped = true;
     this.timers.forEach(clearInterval);
-    this.codex.stop();
+    for (const a of this.adapters) a.windows.stop();
     this.discovery?.stop();
     this.listener?.close();
     this.up?.close();
     for (const rpc of this.asking.values()) rpc.close();
+    this.agents.connect(null);
     this.hub?.stop();
+    this.journal.close();
   }
 
   // ---- setting up ----
@@ -112,13 +110,14 @@ export class Daemon {
   /** Choose which machine keeps the messages: this one, one that was found, or an address. */
   chooseHub(choice: { self?: boolean; id?: string; address?: string }): void {
     if (!this.config.groupKey) throw new PublicError('password', 'Hãy đặt mật khẩu chung trước.');
-    if (this.isHub && !choice.self && this.hub!.store.nodes().length > 1) {
+    if (this.isHub && !choice.self && this.group!.membership.machines().length > 1) {
       throw new PublicError('has_machines', 'Máy này đang giữ tin nhắn cho máy khác nên chưa đổi được.');
     }
     this.up?.close();
     this.up = null;
     this.hub?.stop();
     this.hub = null;
+    this.group = null;
     this.config.deviceKey = '';
     if (choice.self) {
       this.config.hub = { id: this.config.id, name: this.config.name };
@@ -164,13 +163,19 @@ export class Daemon {
   }
 
   /** Ask the hub, for the page and for agents. */
-  async ask(method: string, params: unknown): Promise<any> {
-    if (!this.up)
-      throw new PublicError(
-        'offline',
-        `Mất nối với ${this.config.hub?.name ?? 'máy giữ tin nhắn'}. Kiểm tra Parley đang mở trên máy đó.`,
-      );
-    return this.up.call(method, params, 60_000);
+  ask<M extends Method>(method: M, input: Input<M>): Promise<Output<M>> {
+    if (this.up) return ask(this.up, method, input, 60_000);
+    const hub = this.config.hub?.name ?? 'máy giữ tin nhắn';
+    return Promise.reject(new PublicError('offline', `Mất nối với ${hub}. Kiểm tra Parley đang mở trên máy đó.`));
+  }
+  /** Null while the hub cannot be reached. */
+  async groupState(): Promise<GroupState | null> {
+    try {
+      return await this.ask('state.get', {});
+    } catch (e) {
+      if (isPublic(e, 'offline')) return null;
+      throw e;
+    }
   }
 
   // ---- network ----
@@ -204,15 +209,17 @@ export class Daemon {
   /** Whichever side dials, both prove the same key: the group's to ask, the machine's own once let in. */
   private keyFor(identity: string): Buffer | null {
     if (identity === PAIR) return this.config.groupKey ? Buffer.from(this.config.groupKey, 'hex') : null;
-    if (this.hub) return this.hub.store.nodeKey(identity);
+    if (this.group) return this.group.membership.keyOf(identity);
     return identity === this.config.id && this.config.deviceKey ? Buffer.from(this.config.deviceKey, 'hex') : null;
   }
 
   private startHub(): void {
-    const store = new Store(join(this.home, 'group.db'));
-    store.registerSelf(this.config.id, this.config.name, osName());
-    this.hub = new Hub(store);
-    this.hub.onApprove = (id, key) => {
+    const group = new Group(join(this.home, 'group.db'));
+    if (group.backup) console.log(`Đã nâng cấp dữ liệu. Bản trước đó: ${group.backup}`);
+    group.membership.registerSelf(this.config.id, this.config.name, osName());
+    this.group = group;
+    this.hub = new Hub(group);
+    this.hub.onDecided = (id, key) => {
       const rpc = this.asking.get(id);
       if (!rpc) return;
       this.asking.delete(id);
@@ -237,7 +244,7 @@ export class Daemon {
     }
     const peers = this.discovery?.peers() ?? [];
     if (this.hub) {
-      const known = new Map(this.hub.store.nodes().map((n) => [n.id, n]));
+      const known = new Map(this.group!.membership.machines().map((n) => [n.id, n]));
       for (const p of peers) {
         if (p.hubId !== this.config.id || this.hub.isConnected(p.id) || this.asking.has(p.id)) continue;
         this.reach(`${p.address}:${p.port}`, known.get(p.id)?.approved ? [p.id, PAIR] : [PAIR]);
@@ -284,21 +291,25 @@ export class Daemon {
     let closed = false;
     const hello = await new Promise<Hello | null>((resolve) => {
       const timer = setTimeout(() => resolve(null), 5000);
-      link.onClose = () => (clearTimeout(timer), (closed = true), resolve(null));
-      link.onMessage = (m) => {
+      const done = (h: Hello | null) => {
         clearTimeout(timer);
+        resolve(h);
+      };
+      link.onClose = () => {
+        closed = true;
+        done(null);
+      };
+      link.onMessage = (m) => {
         link.onMessage = (next) => void early.push(next);
-        resolve(m?.hello ?? null);
+        try {
+          done(greetingSchema.parse(m, '').hello);
+        } catch {
+          done(null);
+        }
       };
       link.send({ hello: mine });
     });
-    const valid =
-      hello &&
-      typeof hello.id === 'string' &&
-      typeof hello.name === 'string' &&
-      hello.id !== this.config.id &&
-      hello.isHub !== this.isHub;
-    if (!valid || this.stopped) return link.close();
+    if (!hello || hello.id === this.config.id || hello.isHub === this.isHub || this.stopped) return link.close();
     if (hello.v !== PROTOCOL) {
       if (!this.isHub && hello.id === this.config.hub?.id) this.setJoin('version');
       return link.close();
@@ -317,9 +328,11 @@ export class Daemon {
       const rpc = new Rpc(link, () => {
         throw new PublicError('not_approved', 'This machine is not in the group yet.');
       });
-      rpc.onClose = () => this.asking.get(hello.id) === rpc && this.asking.delete(hello.id);
+      rpc.onClose = () => {
+        if (this.asking.get(hello.id) === rpc) this.asking.delete(hello.id);
+      };
       this.asking.set(hello.id, rpc);
-      hub.store.requestJoin(hello.id, name, String(hello.os).slice(0, 20));
+      this.group!.membership.requestJoin(hello.id, name, hello.os.slice(0, 20));
       hub.changed();
       return;
     }
@@ -339,8 +352,9 @@ export class Daemon {
       this.setJoin('waiting');
       const rpc = new Rpc(link, (method, p) => {
         if (method !== 'joined') return;
-        if (typeof p.key === 'string' && /^[0-9a-f]{64}$/.test(p.key)) {
-          this.config.deviceKey = p.key;
+        const { key } = joinedSchema.parse(p, '');
+        if (key) {
+          this.config.deviceKey = key;
           this.save();
           this.setJoin('searching');
         } else this.setJoin('refused');
@@ -364,49 +378,16 @@ export class Daemon {
     rpc.onClose = () => {
       if (this.up !== rpc) return;
       this.up = null;
+      this.agents.connect(null);
       if (!this.stopped) this.setJoin('searching');
     };
     this.setJoin('connected');
-    this.sync();
-    void this.flushAnswers();
+    this.agents.connect(rpc);
   }
 
-  // ---- agents ----
-
-  private fromHub(method: string, p: any): unknown {
+  private fromHub(method: string, params: unknown): unknown {
     if (method === 'changed') return this.onChange();
-    if (method === 'deliver') return this.deliver(p);
+    if (method === 'deliver') return this.agents.deliver(deliverySchema.parse(params, ''));
     throw new PublicError('unknown_method', 'Unknown method.');
-  }
-
-  /** Overridden in tests. */
-  deliver(d: Delivery): Promise<void> {
-    return d.tool === 'claude' ? this.claude.deliver(d) : this.codex.deliver(d);
-  }
-
-  private syncSoon(): void {
-    if (this.syncing) return;
-    this.syncing = true;
-    setTimeout(() => {
-      this.syncing = false;
-      this.sync();
-    }, 50);
-  }
-  sync(): void {
-    const sessions = [...this.claude.sessions(), ...this.codex.sessions()];
-    this.up?.call('sessions', { sessions }).catch(() => {});
-  }
-
-  /** Answers wait here while the hub cannot be reached. */
-  async flushAnswers(): Promise<void> {
-    while (this.up && this.answers.length) {
-      const next = this.answers[0]!;
-      try {
-        await this.up.call('answer', next);
-      } catch (e) {
-        if (e instanceof PublicError && (e.code === 'offline' || e.code === 'timeout')) return;
-      }
-      if (this.answers[0] === next) this.answers.shift();
-    }
   }
 }

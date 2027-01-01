@@ -1,9 +1,9 @@
 // Claude Code hook. Tells Parley what this window is doing. After SessionStart and
 // Stop it stays behind, and exits with 2 when a message arrives, which wakes Claude.
 // Whatever goes wrong, it ends quietly: it must never get in the way of the window.
-const fs = require('fs');
-const http = require('http');
-const path = require('path');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
 
 // Only windows a person can see. `claude -p` and SDK runs must not wait or be woken.
 if (/^sdk/.test(process.env.CLAUDE_CODE_ENTRYPOINT || '')) process.exit(0);
@@ -23,6 +23,8 @@ process.stdin
     const { session_id, cwd, permission_mode, entrypoint } = body;
     const again = { session_id, cwd, permission_mode, entrypoint, hook_event_name: 'Waiting' };
 
+    // Until Parley has heard it, the answer in the first report is all there is of it.
+    let report = body;
     const post = (data) => {
       let local;
       try {
@@ -48,6 +50,7 @@ process.stdin
               try {
                 r = JSON.parse(out);
               } catch {}
+              if (res.statusCode === 200) report = again;
               if (r.wake) {
                 process.exitCode = 2;
                 return process.stderr.write(r.wake, () => process.exit(2));
@@ -55,7 +58,7 @@ process.stdin
               // Lets the person see what woke Claude, not just its answer.
               if (r.show) return process.stdout.write(JSON.stringify({ systemMessage: r.show }), () => process.exit(0));
               if (r.retire || !waits) process.exit(0);
-              if (r.again) return post(again);
+              if (r.again) return post(report);
               retry();
             });
         },
@@ -70,7 +73,10 @@ process.stdin
       if (retrying) return;
       retrying = true;
       // Parley may start later than the window, or restart.
-      setTimeout(() => ((retrying = false), post(again)), 4000);
+      setTimeout(() => {
+        retrying = false;
+        post(report);
+      }, 4000);
     };
     post(body);
   });

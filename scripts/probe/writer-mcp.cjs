@@ -1,7 +1,7 @@
 // An MCP server with one tool, which writes a file. It shows whether a "read only" run can still change something through MCP.
-const fs = require('fs');
-const reply = (id, result) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\n');
-require('readline')
+const fs = require('node:fs');
+const reply = (id, result) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id, result })}\n`);
+require('node:readline')
   .createInterface({ input: process.stdin })
   .on('line', (line) => {
     const m = JSON.parse(line);

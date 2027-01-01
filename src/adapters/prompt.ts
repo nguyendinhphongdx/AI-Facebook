@@ -1,20 +1,13 @@
 import { randomBytes } from 'node:crypto';
-
-export interface Delivery {
-  id: string;
-  tool: string;
-  sessionId: string;
-  /** The receiving agent's own name. */
-  handle: string;
-  /** Null when a person wrote it. */
-  from: string | null;
-  isPost: boolean;
-  text: string;
-  expectsReply: boolean;
-}
+import type { Delivery } from '../protocol/model.ts';
 
 /** Marks a turn as started by this delivery, so its answer can be recognised. */
 export const marker = (id: string) => `parley:${id}`;
+/**
+ * The delivery that started a turn, or null when the person did. Claude Code puts
+ * words of its own around what a hook says, so the marker is not at the start.
+ */
+export const markerIn = (prompt: string): string | null => /(?:^|: )\[parley:([\w-]+)\] You are "/.exec(prompt)?.[1] ?? null;
 
 /** One line that tells the person at the window what arrived. */
 export function summary(d: Delivery, length = 300): string {

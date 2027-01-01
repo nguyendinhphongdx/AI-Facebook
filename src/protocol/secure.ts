@@ -17,7 +17,7 @@ export const groupKey = (password: string): Buffer =>
 
 function socketLink(socket: Socket): Link {
   const link: Link = {
-    send: (m) => void (socket.writable && socket.write(JSON.stringify(m) + '\n')),
+    send: (m) => void (socket.writable && socket.write(`${JSON.stringify(m)}\n`)),
     close: () => socket.destroy(),
     onMessage: () => {},
     onClose: () => {},
@@ -26,9 +26,9 @@ function socketLink(socket: Socket): Link {
   socket.setEncoding('utf8').setNoDelay(true);
   socket.on('data', (chunk: string) => {
     buffer += chunk;
-    for (let i; (i = buffer.indexOf('\n')) >= 0; ) {
-      const line = buffer.slice(0, i);
-      buffer = buffer.slice(i + 1);
+    for (let end = buffer.indexOf('\n'); end >= 0; end = buffer.indexOf('\n')) {
+      const line = buffer.slice(0, end);
+      buffer = buffer.slice(end + 1);
       try {
         link.onMessage(JSON.parse(line));
       } catch {
@@ -97,7 +97,13 @@ export function dial(host: string, port: number, identity: string, key: Buffer):
       pskCallback: () => ({ psk: key as NodeJS.ArrayBufferView, identity }),
     });
     const timer = setTimeout(() => socket.destroy(new Error('timeout')), 5000);
-    socket.once('error', (e) => (clearTimeout(timer), reject(e)));
-    socket.once('secureConnect', () => (clearTimeout(timer), resolve(socketLink(socket))));
+    socket.once('error', (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    socket.once('secureConnect', () => {
+      clearTimeout(timer);
+      resolve(socketLink(socket));
+    });
   });
 }

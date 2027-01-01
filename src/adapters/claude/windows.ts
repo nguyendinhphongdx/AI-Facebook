@@ -1,8 +1,10 @@
 import { statSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
-import type { Session } from '../hub/store.ts';
-import { PublicError } from '../protocol/rpc.ts';
-import { buildPrompt, type Delivery, marker, summary, withoutQuote } from './prompt.ts';
+import { PublicError } from '../../protocol/errors.ts';
+import type { Delivery, Session } from '../../protocol/model.ts';
+import type { TurnLog, Windows } from '../adapter.ts';
+import type { Foreign } from '../foreign.ts';
+import { buildPrompt, markerIn, summary, withoutQuote } from '../prompt.ts';
 
 const HOLD_MS = 4 * 60_000;
 const GONE_MS = 3000;
@@ -15,6 +17,7 @@ interface Window {
   gone?: NodeJS.Timeout;
   /** Watches for the person's answer to a permission question. */
   asked?: NodeJS.Timeout;
+  /** The delivery whose turn is running. */
   current: string | null;
   ack: { id: string; show: string; done: (ok: boolean) => void } | null;
   /** The terminal shows incoming messages. Other apps may not. */
@@ -22,7 +25,7 @@ interface Window {
 }
 
 /** What a permission question is about, in one short text. */
-export function describeAsk(tool: unknown, input: any): string {
+export function describeAsk(tool: unknown, input: Foreign): string {
   const main = input?.command ?? input?.file_path ?? input?.url ?? input?.questions?.[0]?.question ?? input?.description;
   const text = typeof main === 'string' ? main : '';
   return (tool === 'Bash' || tool === 'AskUserQuestion' ? text : `${String(tool)}${text && `: ${text}`}`).slice(0, 600);
@@ -33,16 +36,25 @@ export function describeAsk(tool: unknown, input: any): string {
  * behind holding a request open. Answering that request wakes the window, and
  * having one is what makes a window idle.
  */
-export class ClaudeAdapter {
+export class ClaudeWindows implements Windows {
   onChange: () => void = () => {};
   onAnswer: (deliveryId: string, text: string) => void = () => {};
   private readonly windows = new Map<string, Window>();
+  private readonly turns: TurnLog;
 
-  sessions(): Session[] {
+  constructor(turns: TurnLog) {
+    this.turns = turns;
+  }
+
+  /** Nothing to watch: the hooks call. */
+  start(): void {}
+  stop(): void {}
+
+  list(): Session[] {
     return [...this.windows.values()].map((w) => w.session);
   }
 
-  hook(body: any, res: ServerResponse): void {
+  hook(body: Foreign, res: ServerResponse): void {
     const reply = (data: object) => {
       if (res.writableEnded || res.destroyed) return;
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -60,7 +72,13 @@ export class ClaudeAdapter {
     if (event === 'SessionStart' && body.source === 'compact') return reply({ retire: true });
     let w = this.windows.get(id);
     if (!w) {
-      w = { session: { tool: 'claude', id, cwd, status: 'busy' }, waiter: null, current: null, ack: null, terminal: true };
+      w = {
+        session: { tool: 'claude', id, cwd, status: 'busy' },
+        waiter: null,
+        current: this.turns.turns('claude').find((t) => t.session === id)?.delivery ?? null, // Parley was restarted.
+        ack: null,
+        terminal: true,
+      };
       this.windows.set(id, w);
     }
     clearTimeout(w.gone);
@@ -69,17 +87,18 @@ export class ClaudeAdapter {
 
     if (event === 'UserPromptSubmit') {
       this.retire(w);
-      const started = w.ack && String(body.prompt).includes(marker(w.ack.id)) ? w.ack : null;
+      const started = markerIn(String(body.prompt));
+      const ack = w.ack?.id === started ? w.ack : null;
       // An interrupted turn ends without a word. What follows is between the user and
       // Claude, and must not be sent to whoever wrote the earlier message.
-      if (w.current) this.onAnswer(w.current, '');
-      w.current = null;
+      this.finish(w, '');
       if (started) {
-        w.current = started.id;
-        started.done(true);
+        w.current = started;
+        this.turns.startTurn(started, 'claude', id);
+        ack?.done(true);
       }
       this.status(w, 'busy');
-      return reply({ retire: true, ...(started ? { show: started.show } : {}) });
+      return reply({ retire: true, ...(ack ? { show: ack.show } : {}) });
     }
     if (event === 'PermissionRequest') {
       w.session.asking = describeAsk(body.tool_name, body.tool_input);
@@ -89,18 +108,15 @@ export class ClaudeAdapter {
     }
     if (event === 'Interrupt') {
       this.retire(w);
-      if (w.current) this.onAnswer(w.current, '');
-      w.current = null;
+      this.finish(w, '');
       this.status(w, 'stopped');
       return reply({ retire: true });
     }
     if (event !== 'SessionStart' && event !== 'Stop' && event !== 'Waiting') return reply({ retire: true });
     // SessionStart, Stop, or a waiter coming back.
-    if (event === 'Stop' && w.current) {
-      const answered = w.current;
-      w.current = null;
-      this.onAnswer(answered, withoutQuote(String(body.last_assistant_message ?? '')));
-    }
+    if (event === 'Stop') this.finish(w, withoutQuote(String(body.last_assistant_message ?? '')));
+    // A window that only just opened cannot be in the middle of something.
+    if (event === 'SessionStart') this.finish(w, '');
     this.retire(w);
     w.waiter = res;
     w.hold = setTimeout(() => {
@@ -115,6 +131,14 @@ export class ClaudeAdapter {
       this.watchGone(id, w);
     });
     this.status(w, 'idle');
+  }
+
+  private finish(w: Window, answer: string): void {
+    if (!w.current) return;
+    const delivery = w.current;
+    w.current = null;
+    this.onAnswer(delivery, answer);
+    this.turns.endTurn(delivery);
   }
 
   /** Resolves once the window has really started a turn with the message. */
@@ -184,6 +208,8 @@ export class ClaudeAdapter {
     clearInterval(w.asked);
     this.retire(w);
     w.ack?.done(false);
+    // A session can be resumed later. What is said then is not an answer to this.
+    if (w.current) this.turns.endTurn(w.current);
     if (this.windows.get(id) === w) this.windows.delete(id);
     this.onChange();
   }

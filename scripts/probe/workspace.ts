@@ -1,7 +1,7 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Terminal } from './terminal.ts';
 
@@ -25,7 +25,9 @@ export class Workspace {
     mkdirSync(this.config);
     mkdirSync(this.project);
     execFileSync('git', ['init', '-q', this.project]);
-    this.env = { HOME: this.home, PATH: process.env.PATH ?? '', TERM: 'xterm-256color', LANG: 'C.UTF-8', ...env };
+    // The program comes first, so that whatever looks for it by name finds this one.
+    const path = [...(program.includes('/') ? [dirname(program)] : []), process.env.PATH ?? ''].join(':');
+    this.env = { HOME: this.home, PATH: path, TERM: 'xterm-256color', LANG: 'C.UTF-8', ...env };
   }
 
   window(...args: string[]): Terminal {

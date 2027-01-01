@@ -1,8 +1,8 @@
 // A hook that logs every event, and holds a permission question open until the file `decision` appears.
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 const dir = process.argv[2];
-const log = (line) => fs.appendFileSync(path.join(dir, 'hook.log'), line + '\n');
+const log = (line) => fs.appendFileSync(path.join(dir, 'hook.log'), `${line}\n`);
 let raw = '';
 process.stdin
   .on('data', (d) => (raw += d))

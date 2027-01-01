@@ -3,10 +3,11 @@ import { spawn } from 'node:child_process';
 import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import type { SystemState } from './local/page.ts';
 
 // node:sqlite still announces itself as experimental on every start.
 const emitWarning = process.emitWarning.bind(process);
-process.emitWarning = ((warning: string | Error, ...rest: any[]) => {
+process.emitWarning = ((warning: string | Error, ...rest: never[]) => {
   if (!String(warning).includes('SQLite')) emitWarning(warning, ...rest);
 }) as typeof process.emitWarning;
 
@@ -19,6 +20,12 @@ const HELP = `parley - cho các AI agent của bạn nhắn tin cho nhau
   parley disconnect      Gỡ Parley khỏi Claude Code, Codex và mục tự chạy khi bật máy
 
 Dữ liệu nằm ở ~/.parley (đổi bằng PARLEY_HOME).`;
+
+/** Taking Parley out of the tools' settings has nothing to do with turns. */
+const NO_TURNS = { startTurn: () => {}, endTurn: () => {}, turns: () => [] };
+
+const isPortTaken = (e: unknown): e is { code: string; port: number } =>
+  e instanceof Error && 'code' in e && e.code === 'EADDRINUSE';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -45,8 +52,9 @@ async function main(): Promise<void> {
     if (command !== 'help') process.exitCode = 1;
     return;
   }
-  const [{ defaultHome, writePrivate }, { Autostart, homeOfCopy, restorePath }] = await Promise.all([
+  const [{ defaultHome }, { writePrivate }, { Autostart, homeOfCopy, restorePath }] = await Promise.all([
     import('./node/config.ts'),
+    import('./storage/private-file.ts'),
     import('./node/autostart.ts'),
   ]);
   const home = (v.background && homeOfCopy()) || defaultHome();
@@ -55,12 +63,14 @@ async function main(): Promise<void> {
 
   if (command === 'stop' || command === 'disconnect') {
     if (command === 'disconnect') {
-      const { Installer } = await import('./adapters/install.ts');
-      const installer = new Installer(home);
-      for (const t of await installer.state()) {
-        if (!t.connected) continue;
-        await installer.disconnect(t.tool);
-        console.log(`Đã gỡ khỏi ${t.name}.`);
+      const [{ createAdapters }, { Scripts }] = await Promise.all([
+        import('./adapters/registry.ts'),
+        import('./adapters/scripts.ts'),
+      ]);
+      for (const { installer, name } of createAdapters(new Scripts(home), NO_TURNS)) {
+        if (!(await installer.state()).connected) continue;
+        await installer.disconnect();
+        console.log(`Đã gỡ khỏi ${name}.`);
       }
       await autostart.disable();
     }
@@ -104,7 +114,7 @@ async function main(): Promise<void> {
 
   const [{ Daemon }, { createLocalServer }] = await Promise.all([import('./node/daemon.ts'), import('./local/server.ts')]);
   const daemon = new Daemon({ home });
-  daemon.installer.refresh();
+  for (const a of daemon.adapters) a.installer.refresh();
   const quit = () => {
     daemon.stop();
     server.close(() => process.exit(0));
@@ -118,21 +128,27 @@ async function main(): Promise<void> {
       await autostart.enable();
       if (v.background) return;
       // Hand over right away, so that this terminal can be closed.
-      setTimeout(() => (launch(autostart.command, port), quit()), 200);
+      setTimeout(() => {
+        launch(autostart.command, port);
+        quit();
+      }, 200);
       console.log('Parley chuyển sang chạy ngầm. Bạn đóng cửa sổ này được.');
     },
   });
   const listen = () =>
     new Promise<void>((ok, fail) =>
-      server.once('error', fail).listen(port, '127.0.0.1', () => (server.off('error', fail), ok())),
+      server.once('error', fail).listen(port, '127.0.0.1', () => {
+        server.off('error', fail);
+        ok();
+      }),
     );
   for (let tries = v.background ? 40 : 0; ; tries--) {
     try {
       await listen();
       break;
-    } catch (e: any) {
+    } catch (e) {
       // The one being replaced may still be closing.
-      if (e?.code !== 'EADDRINUSE' || tries <= 0) throw e;
+      if (!isPortTaken(e) || tries <= 0) throw e;
       await wait(500);
     }
   }
@@ -195,7 +211,7 @@ async function findRunning(file: string): Promise<Running | null> {
       });
     const res = await call('system');
     if (res.status === 401 || res.status === 403) return null;
-    const build = res.ok ? ((await res.json()) as any).result.build : null;
+    const build = res.ok ? ((await res.json()) as { result: SystemState }).result.build : null;
     return {
       url: `http://127.0.0.1:${port}/?key=${token}`,
       build,
@@ -221,9 +237,8 @@ async function findRunning(file: string): Promise<Running | null> {
   }
 }
 
-main().catch((e: any) => {
-  const used =
-    e?.code === 'EADDRINUSE' ? `Cổng ${e.port} đang được chương trình khác dùng. Tắt nó, hoặc thử "parley --port 8795".` : null;
-  console.error(`Lỗi: ${used ?? e?.message ?? e}`);
+main().catch((e: unknown) => {
+  const used = isPortTaken(e) ? `Cổng ${e.port} đang được chương trình khác dùng. Tắt nó, hoặc thử "parley --port 8795".` : null;
+  console.error(`Lỗi: ${used ?? (e instanceof Error ? e.message : e)}`);
   process.exit(1);
 });

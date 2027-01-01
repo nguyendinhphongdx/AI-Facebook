@@ -1,21 +1,23 @@
+import { PublicError } from './errors.ts';
+
 /** A connection that carries JSON messages, over a socket or within one process. */
 export interface Link {
   send(message: unknown): void;
   close(): void;
-  onMessage: (message: any) => void;
+  onMessage: (message: unknown) => void;
   onClose: () => void;
 }
 
-/** An error whose code and message are safe to show on another machine. */
-export class PublicError extends Error {
-  readonly code: string;
-  constructor(code: string, message: string) {
-    super(message);
-    this.code = code;
-  }
-}
+export type Handler = (method: string, params: unknown) => unknown;
 
-export type Handler = (method: string, params: any) => unknown;
+/** What comes over a link, before anything about it is known to be true. */
+interface Packet {
+  id?: unknown;
+  method?: unknown;
+  params?: unknown;
+  result?: unknown;
+  error?: { code?: unknown; message?: unknown };
+}
 
 /** Two connected links, so the hub's own machine runs the same code as any other. */
 export function linkPair(): [Link, Link] {
@@ -25,7 +27,10 @@ export function linkPair(): [Link, Link] {
   const close = () => {
     if (!open) return;
     open = false;
-    setImmediate(() => (a.onClose(), b.onClose()));
+    setImmediate(() => {
+      a.onClose();
+      b.onClose();
+    });
   };
   for (const [from, to] of [
     [a, b],
@@ -45,21 +50,26 @@ export class Rpc {
   onClose: () => void = () => {};
   lastHeard = Date.now();
   private readonly link: Link;
-  private readonly waiting = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }>();
+  private readonly waiting = new Map<
+    number,
+    { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }
+  >();
   private next = 1;
   private closed = false;
 
   constructor(link: Link, handler: Handler) {
     this.link = link;
-    link.onMessage = (m) => {
+    link.onMessage = (raw) => {
       this.lastHeard = Date.now();
-      if (typeof m?.method === 'string') void this.serve(m, handler);
+      if (typeof raw !== 'object' || raw === null) return;
+      const m: Packet = raw;
+      if (typeof m.method === 'string') void this.serve(m.id, m.method, m.params ?? {}, handler);
       else this.settle(m);
     };
     link.onClose = () => this.end();
   }
 
-  call<T = any>(method: string, params: unknown = {}, timeoutMs = 15_000): Promise<T> {
+  call(method: string, params: unknown = {}, timeoutMs = 15_000): Promise<unknown> {
     if (this.closed) return Promise.reject(new PublicError('offline', 'Not connected.'));
     const id = this.next++;
     return new Promise((resolve, reject) => {
@@ -81,23 +91,24 @@ export class Rpc {
     this.end();
   }
 
-  private async serve(m: { id?: number; method: string; params: unknown }, handler: Handler): Promise<void> {
+  private async serve(id: unknown, method: string, params: unknown, handler: Handler): Promise<void> {
     let reply: object;
     try {
-      reply = { result: (await handler(m.method, m.params ?? {})) ?? null };
+      reply = { result: (await handler(method, params)) ?? null };
     } catch (e) {
       if (!(e instanceof PublicError)) console.error(e);
       reply = {
         error: e instanceof PublicError ? { code: e.code, message: e.message } : { code: 'internal', message: 'Internal error.' },
       };
     }
-    if (m.id !== undefined && !this.closed) this.link.send({ id: m.id, ...reply });
+    if (id !== undefined && !this.closed) this.link.send({ id, ...reply });
   }
 
-  private settle(m: any): void {
-    const w = this.waiting.get(m?.id);
+  private settle(m: Packet): void {
+    const id = Number(m.id);
+    const w = this.waiting.get(id);
     if (!w) return;
-    this.waiting.delete(m.id);
+    this.waiting.delete(id);
     clearTimeout(w.timer);
     if (m.error) w.reject(new PublicError(String(m.error.code), String(m.error.message)));
     else w.resolve(m.result);

@@ -100,7 +100,7 @@ class Control {
     this.child.kill();
   }
   private send(message: object): void {
-    this.child.stdin!.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n');
+    this.child.stdin!.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
   }
 }
 

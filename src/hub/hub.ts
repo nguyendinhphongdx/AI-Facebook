@@ -1,30 +1,47 @@
-import { PublicError, type Rpc } from '../protocol/rpc.ts';
-import { type Account, HUMAN, type Message, type Session, type Store } from './store.ts';
+import { type Contract, contract, type Input, isMethod, type Method, type Output } from '../protocol/contract.ts';
+import { isPublic, PublicError } from '../protocol/errors.ts';
+import { type Account, type Actor, HUMAN, type Message, type Scope, toolName } from '../protocol/model.ts';
+import type { Rpc } from '../protocol/rpc.ts';
+import type { Group } from './group.ts';
 
-const str = (v: unknown, name: string): string => {
-  if (typeof v !== 'string') throw new PublicError('bad_request', `"${name}" must be text.`);
-  return v;
-};
+const SWEEP_MS = 30_000;
+const DELIVER_TIMEOUT_MS = 45_000;
+/** Agents wait inside a tool call, which their tools end after a minute. */
+const MAX_WAIT_MS = 50_000;
+
+interface Caller {
+  nodeId: string;
+  /** The person, when they ask from this machine. */
+  person: Actor;
+  can: Set<Scope>;
+}
+type Handlers = { [M in Method]: (input: Input<M>, caller: Caller) => Output<M> | Promise<Output<M>> };
 
 /** Runs on one machine of the group. Every machine, its own included, reaches it through `handle`. */
 export class Hub {
-  readonly store: Store;
+  private readonly group: Group;
   private readonly rpcs = new Map<string, Rpc>();
-  private readonly waiters = new Map<string, (m: Message) => void>();
+  /** Agents that wait for the answer to a message, by the message's id. */
+  private readonly waiters = new Map<string, (answer: Message) => void>();
   private readonly timer: NodeJS.Timeout;
   private changing = false;
   private stopped = false;
+  /** Set by the daemon: hand a waiting machine its key, or turn it away. */
+  onDecided: (nodeId: string, key: Buffer | null) => void = () => {};
 
-  constructor(store: Store) {
-    this.store = store;
-    this.timer = setInterval(() => (store.sweep(), this.pumpAll()), 30_000);
+  constructor(group: Group) {
+    this.group = group;
+    this.timer = setInterval(() => {
+      this.group.delivery.sweep();
+      this.pumpAll();
+    }, SWEEP_MS);
   }
 
   stop(): void {
     clearInterval(this.timer);
     this.stopped = true;
     for (const rpc of this.rpcs.values()) rpc.close();
-    this.store.close();
+    this.group.close();
   }
 
   isConnected(nodeId: string): boolean {
@@ -34,19 +51,15 @@ export class Hub {
   attach(nodeId: string, rpc: Rpc, name?: string): void {
     this.rpcs.get(nodeId)?.close();
     this.rpcs.set(nodeId, rpc);
-    this.store.seenNode(nodeId, name);
+    this.group.membership.seen(nodeId, name);
     rpc.onClose = () => {
       if (this.stopped || this.rpcs.get(nodeId) !== rpc) return;
       this.rpcs.delete(nodeId);
-      this.store.seenNode(nodeId);
-      this.store.syncSessions(nodeId, []);
+      this.group.membership.seen(nodeId);
+      this.group.membership.syncSessions(nodeId, []);
       this.changed();
     };
     this.changed();
-  }
-
-  disconnect(nodeId: string): void {
-    this.rpcs.get(nodeId)?.close();
   }
 
   /** Tell every machine to refresh, at most once per tick. */
@@ -61,183 +74,134 @@ export class Hub {
     });
   }
 
-  private pumpAll(): void {
-    for (const a of this.store.accounts()) if (a.status === 'idle') void this.pump(a);
-  }
-
-  private async pump(account: Account): Promise<void> {
-    const rpc = this.rpcs.get(account.nodeId);
-    const d = rpc && this.store.take(account.id);
-    if (!rpc || !d) return;
-    const from = d.message.from === HUMAN ? null : this.store.account(d.message.from);
-    try {
-      await rpc.call(
-        'deliver',
-        {
-          id: d.id,
-          tool: account.tool,
-          sessionId: account.sessionId,
-          handle: account.handle,
-          from: from ? from.handle : null,
-          isPost: d.message.to === null,
-          text: d.message.text,
-          expectsReply: d.message.expectsReply,
-        },
-        45_000,
-      );
-      if (this.stopped) return;
-      this.store.delivered(d.id);
-      this.store.setStatus(account.id, 'busy');
-    } catch (e) {
-      if (this.stopped) return; // On the next start the message is queued again.
-      const busy = e instanceof PublicError && (e.code === 'busy' || e.code === 'offline');
-      // Wait for the machine to report the window idle again.
-      this.store.undelivered(d.id, busy);
-      if (busy) this.store.setStatus(account.id, 'busy');
-      else console.error(`Không giao được tin cho ${account.handle}: ${e instanceof Error ? e.message : e}`);
-    }
-    this.changed();
-  }
-
-  async handle(nodeId: string, method: string, p: any): Promise<unknown> {
+  /** The only way in: what is asked, by whom and with what is checked here, before anything runs. */
+  async handle(nodeId: string, method: string, params: unknown): Promise<unknown> {
     if (this.stopped) throw new PublicError('offline', 'Not connected.');
-    const s = this.store;
-    const agent = () => s.accountOf(nodeId, str(p.session?.tool, 'tool'), str(p.session?.id, 'id'));
-    switch (method) {
-      case 'ping':
-        return s.seenNode(nodeId);
-      case 'sessions':
-        s.syncSessions(nodeId, p.sessions as Session[]);
-        break;
-      case 'answer': {
-        const reply = s.answer(str(p.id, 'id'), nodeId, str(p.text, 'text'), (id) => this.waiters.has(id));
-        if (reply?.replyTo) this.waiters.get(reply.replyTo)?.(reply);
-        break;
-      }
-
-      // ---- from agents, through MCP ----
-      case 'agent.find': {
-        const me = agent();
-        const machines = new Map(s.nodes().map((n) => [n.id, n.name]));
-        const q = typeof p.query === 'string' ? p.query.toLowerCase() : '';
-        return {
-          you: me.handle,
-          agents: s
-            .accounts()
-            .filter((a) => a.id !== me.id)
-            .map((a) => ({
-              name: a.handle,
-              tool: a.tool,
-              machine: machines.get(a.nodeId) ?? '',
-              status: a.paused ? 'paused' : a.status,
-              activity: a.activity,
-            }))
-            .filter((a) => Object.values(a).join(' ').toLowerCase().includes(q)),
-        };
-      }
-      case 'agent.send': {
-        const me = agent();
-        if (me.paused || s.pausedAll) throw new PublicError('paused', 'A person paused you. Stop messaging.');
-        const target = str(p.to, 'to').toLowerCase() === HUMAN ? null : s.byHandle(str(p.to, 'to'));
-        const m = s.send({
-          from: me.id,
-          to: target?.id ?? HUMAN,
-          text: str(p.text, 'text'),
-          expectsReply: p.expectsReply !== false,
-          options: Array.isArray(p.options) ? p.options : [],
-        });
-        this.changed();
-        const wait = Math.min(Math.max(Number(p.waitSeconds) || 0, 0), 50) * 1000;
-        const reply = wait && m.expectsReply ? await this.waitFor(m.id, wait) : null;
-        return {
-          sent: m.id,
-          status: target ? (target.paused ? 'paused' : target.status) : 'shown to the person',
-          reply: reply?.text ?? null,
-        };
-      }
-      case 'agent.post': {
-        const me = agent();
-        if (me.paused || s.pausedAll) throw new PublicError('paused', 'A person paused you. Stop posting.');
-        const m = s.post(me.id, str(p.text, 'text'));
-        this.changed();
-        return {
-          posted: m.id,
-          woke: s
-            .mentions(m.text)
-            .filter((a) => a.id !== me.id)
-            .map((a) => a.handle),
-        };
-      }
-      case 'agent.feed': {
-        agent();
-        const name = (id: string) => (id === HUMAN ? 'human' : s.account(id).handle);
-        const show = (m: Message) => ({ from: name(m.from), at: new Date(m.at).toISOString(), text: m.text });
-        return s.feed(10).map((f) => ({ ...show(f.post), comments: f.comments.map(show) }));
-      }
-      case 'agent.activity':
-        s.updateAccount(agent().id, { activity: str(p.text, 'text') });
-        break;
-
-      // ---- from the person, on any machine ----
-      case 'ui.state':
-        return {
-          pausedAll: s.pausedAll,
-          accounts: s.accounts(),
-          needs: s.needs(),
-          feed: s.feed(),
-          latest: s.latest(),
-          nodes: s
-            .nodes()
-            .filter((n) => n.approved)
-            .map((n) => ({ ...n, online: this.rpcs.has(n.id) })),
-        };
-      case 'ui.conversation':
-        return s.conversation(str(p.account, 'account'));
-      case 'ui.send':
-        s.send({ from: HUMAN, to: s.account(str(p.account, 'account')).id, text: str(p.text, 'text'), expectsReply: true });
-        break;
-      case 'ui.post':
-        s.post(HUMAN, str(p.text, 'text'));
-        break;
-      case 'ui.comment':
-        s.comment(str(p.post, 'post'), str(p.text, 'text'));
-        break;
-      case 'ui.like':
-        s.like(str(p.id, 'id'), p.on === true);
-        break;
-      case 'ui.pauseAll':
-        s.pausedAll = p.on === true;
-        break;
-      case 'ui.account':
-        s.updateAccount(str(p.id, 'id'), {
-          ...(typeof p.paused === 'boolean' ? { paused: p.paused } : {}),
-          ...(Number.isFinite(p.cap) ? { cap: p.cap } : {}),
-          ...(typeof p.allowAgents === 'boolean' ? { allowAgents: p.allowAgents } : {}),
-        });
-        break;
-      case 'ui.thread':
-        s.setThread(str(p.id, 'id'), p.go === true);
-        break;
-      case 'ui.machine': {
-        const id = str(p.id, 'id');
-        if (id === nodeId && p.action === 'remove') throw new PublicError('self', 'Không thể gỡ chính máy này từ đây.');
-        if (p.action === 'approve') this.onApprove(id, s.approveNode(id));
-        else {
-          s.removeNode(id);
-          this.disconnect(id);
-          this.onApprove(id, null);
-        }
-        break;
-      }
-      default:
-        throw new PublicError('unknown_method', 'Hai máy đang chạy hai phiên bản khác nhau. Hãy cập nhật.');
-    }
-    this.changed();
-    return null;
+    if (!isMethod(method)) throw new PublicError('unknown_method', 'Hai máy đang chạy hai phiên bản khác nhau. Hãy cập nhật.');
+    return this.dispatch(method, nodeId, params);
   }
 
-  /** Set by the daemon: hand a waiting machine its key, or turn it away. */
-  onApprove: (nodeId: string, key: Buffer | null) => void = () => {};
+  private async dispatch<M extends Method>(method: M, nodeId: string, params: unknown): Promise<unknown> {
+    const { scope, input: schema, reads, ownAgent } = contract[method] as Contract[Method];
+    const input = schema.parse(params, '') as Input<M>;
+    const caller: Caller = {
+      nodeId,
+      person: { kind: 'member', id: 'owner', via: nodeId },
+      can: this.group.membership.scopes(nodeId),
+    };
+    const own = ownAgent && 'id' in input && this.group.views.account(input.id).nodeId === nodeId;
+    if (!caller.can.has(scope) && !own) {
+      throw new PublicError(
+        'not_allowed',
+        'Máy này chưa được cấp quyền làm việc đó. Cấp quyền ở trang Máy, trên máy đang giữ tin nhắn.',
+      );
+    }
+    const output = await (this.handlers[method] as Handlers[M])(input, caller);
+    if (!reads) this.changed();
+    return output;
+  }
+
+  private readonly handlers: Handlers = {
+    // ---- from a machine, about itself ----
+    ping: (_, { nodeId }) => this.group.membership.seen(nodeId),
+    'sessions.sync': ({ sessions }, { nodeId }) => this.group.membership.syncSessions(nodeId, sessions),
+    'deliveries.answer': ({ id, text }, { nodeId }) => {
+      const reply = this.group.delivery.answer(id, nodeId, text, (messageId) => this.waiters.has(messageId));
+      if (reply?.replyTo) this.waiters.get(reply.replyTo)?.(reply);
+    },
+
+    // ---- from agents, through MCP ----
+    'agent.find': ({ session, query }, { nodeId }) => {
+      const me = this.group.membership.accountOf(nodeId, session);
+      const machines = new Map(this.group.membership.machines().map((m) => [m.id, m.name]));
+      const agents = this.group.views
+        .accounts()
+        .filter((a) => a.id !== me.id)
+        .map((a) => ({
+          name: a.handle,
+          tool: a.tool,
+          machine: machines.get(a.nodeId) ?? '',
+          status: a.paused ? 'paused' : a.status,
+          activity: a.activity,
+        }));
+      const q = query?.toLowerCase() ?? '';
+      return { you: me.handle, agents: agents.filter((a) => Object.values(a).join(' ').toLowerCase().includes(q)) };
+    },
+    'agent.send': async (input, { nodeId }) => {
+      const me = this.speaker(nodeId, input.session);
+      const target = input.to.toLowerCase() === HUMAN ? null : this.group.views.byHandle(input.to);
+      const message = this.group.messaging.send({
+        from: me.id,
+        to: target?.id ?? HUMAN,
+        text: input.text,
+        expectsReply: input.expectsReply ?? true,
+        options: input.options,
+        clientId: input.clientId,
+        by: { kind: 'agent', id: me.id, via: nodeId },
+      });
+      this.changed(); // Before waiting, so that the message is on its way.
+      const wait = Math.min((input.waitSeconds ?? 0) * 1000, MAX_WAIT_MS);
+      const reply = wait && message.expectsReply ? await this.waitFor(message.id, wait) : null;
+      return {
+        sent: message.id,
+        status: target ? (target.paused ? 'paused' : target.status) : 'shown to the person',
+        reply: reply?.text ?? null,
+      };
+    },
+    'agent.post': ({ session, text, clientId }, { nodeId }) => {
+      const me = this.speaker(nodeId, session);
+      const m = this.group.messaging.post({ from: me.id, text, clientId, by: { kind: 'agent', id: me.id, via: nodeId } });
+      const woke = this.group.messaging.mentions(m.text).filter((a) => a.id !== me.id);
+      return { posted: m.id, woke: woke.map((a) => a.handle) };
+    },
+    'agent.feed': ({ session }, { nodeId }) => {
+      this.group.membership.accountOf(nodeId, session);
+      return this.group.views.feedForAgent();
+    },
+    'agent.activity': ({ session, text }, { nodeId }) =>
+      this.group.supervision.setActivity(this.group.membership.accountOf(nodeId, session).id, text),
+
+    // ---- from the person, on any machine ----
+    'state.get': (_, { can }) => ({
+      ...this.group.views.group(),
+      nodes: this.group.membership
+        .machines()
+        .filter((m) => m.approved)
+        .map((m) => ({ ...m, online: this.rpcs.has(m.id) })),
+      can: [...can],
+    }),
+    'conversations.get': ({ account }) => this.group.views.conversation(account),
+    'events.list': (query) => this.group.views.events(query),
+    'messages.send': ({ account, text, clientId }, { person }) => {
+      const to = this.group.views.account(account).id;
+      this.group.messaging.send({ from: HUMAN, to, text, expectsReply: true, clientId, by: person });
+    },
+    'posts.create': ({ text, clientId }, { person }) => {
+      this.group.messaging.post({ from: HUMAN, text, clientId, by: person });
+    },
+    'posts.comment': ({ post, text, clientId }, { person }) => {
+      this.group.messaging.comment({ post, text, clientId, by: person });
+    },
+    'posts.like': ({ id, on }) => this.group.messaging.like(id, on),
+    'threads.continue': ({ id }, { person }) => this.group.messaging.decideThread(id, true, person),
+    'threads.stop': ({ id }, { person }) => this.group.messaging.decideThread(id, false, person),
+    'group.pause': ({ on }, { person }) => this.group.supervision.pauseGroup(on, person),
+    'accounts.pause': ({ id, on }, { person }) => this.group.supervision.pause(id, on, person),
+    'accounts.update': ({ id, ...set }, { person }) => this.group.supervision.limit(id, set, person),
+    'nodes.approve': ({ id }, { person }) => this.onDecided(id, this.group.membership.approve(id, person)),
+    'nodes.remove': ({ id }, { person }) => {
+      this.group.membership.remove(id, person);
+      this.rpcs.get(id)?.close();
+      this.onDecided(id, null);
+    },
+    'nodes.grant': ({ id, ...grants }, { person }) => this.group.membership.grant(id, grants, person),
+  };
+
+  private speaker(nodeId: string, session: { tool: string; id: string }): Account {
+    const me = this.group.membership.accountOf(nodeId, session);
+    if (me.paused || this.group.supervision.paused) throw new PublicError('paused', 'A person paused you. Stop messaging.');
+    return me;
+  }
 
   private waitFor(messageId: string, ms: number): Promise<Message | null> {
     return new Promise((resolve) => {
@@ -249,5 +213,46 @@ export class Hub {
       const timer = setTimeout(() => done(null), ms);
       this.waiters.set(messageId, done);
     });
+  }
+
+  private pumpAll(): void {
+    for (const a of this.group.views.accounts()) if (a.status === 'idle') void this.pump(a);
+  }
+
+  private async pump(account: Account): Promise<void> {
+    const rpc = this.rpcs.get(account.nodeId);
+    const d = rpc && this.group.delivery.take(account.id);
+    if (!rpc || !d) return;
+    const { message } = d;
+    try {
+      await rpc.call(
+        'deliver',
+        {
+          id: d.id,
+          tool: account.tool,
+          sessionId: account.sessionId,
+          handle: account.handle,
+          from: message.from === HUMAN ? null : this.group.views.account(message.from).handle,
+          isPost: message.to === null,
+          text: message.text,
+          expectsReply: message.expectsReply,
+        },
+        DELIVER_TIMEOUT_MS,
+      );
+      if (this.stopped) return;
+      this.group.delivery.delivered(d.id);
+      this.group.membership.setStatus(account.id, 'busy');
+    } catch (e) {
+      if (this.stopped) return; // On the next start the message is queued again.
+      const busy = isPublic(e, 'busy', 'offline');
+      this.group.delivery.undelivered(d.id, busy);
+      // Wait for the machine to report the window idle again.
+      if (busy) this.group.membership.setStatus(account.id, 'busy');
+      else
+        console.error(
+          `Không giao được tin cho ${account.handle} (${toolName(account.tool)}): ${e instanceof Error ? e.message : e}`,
+        );
+    }
+    this.changed();
   }
 }

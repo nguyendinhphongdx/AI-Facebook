@@ -1,7 +1,8 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FakeModel } from './fake-model.ts';
+import { probeParley } from './parley.ts';
 import { isRunning, until } from './terminal.ts';
 import { type Check, Workspace } from './workspace.ts';
 
@@ -29,7 +30,9 @@ export async function probeClaude(program: string, model: FakeModel): Promise<Ch
     }),
   );
   try {
-    return [...(await headless(w)), ...(await approval(w))];
+    const checks = [...(await headless(w)), ...(await approval(w))];
+    rmSync(join(w.config, 'settings.json')); // Parley brings its own hooks.
+    return [...checks, ...(await probeParley(w, 'claude', () => w.window('--permission-mode', 'default')))];
   } finally {
     await w.remove();
   }

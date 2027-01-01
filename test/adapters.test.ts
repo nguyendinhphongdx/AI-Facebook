@@ -3,10 +3,13 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { readEvent } from '../src/adapters/codex.ts';
-import { Installer, stripBlock } from '../src/adapters/install.ts';
+import { ClaudeInstaller } from '../src/adapters/claude/install.ts';
+import { CodexInstaller, stripBlock } from '../src/adapters/codex/install.ts';
+import { readEvent } from '../src/adapters/codex/windows.ts';
 import { buildPrompt, marker, withoutQuote } from '../src/adapters/prompt.ts';
+import { Scripts } from '../src/adapters/scripts.ts';
 import { countCodexLines, resolveCommand } from '../src/platform.ts';
+import type { Session } from '../src/protocol/model.ts';
 
 test('prompt: a message cannot close its own block', () => {
   const d = {
@@ -65,7 +68,7 @@ test('codex: reads who, busy, and the answer to our message only', () => {
     { timestamp: t, type: 'turn_context', payload: { approval_policy: 'never', sandbox_policy: { type: 'danger-full-access' } } },
     pending,
   );
-  assert.equal(r.session.unguarded, true);
+  assert.equal((r.session as Session).unguarded, true);
 });
 
 test('codex: headless runs and subagents are not windows', () => {
@@ -121,15 +124,15 @@ test('codex config: connecting and disconnecting leaves the rest exactly as it w
   const path = join(home, 'config.toml');
   const original = 'model = "x"\n\n[mcp_servers.other]\ncommand = "y"\n';
   writeFileSync(path, original);
-  const installer = new Installer(join(home, 'parley'));
-  await installer.connect('codex');
-  await installer.connect('codex');
+  const installer = new CodexInstaller(new Scripts(join(home, 'parley')));
+  await installer.connect();
+  await installer.connect();
   assert.equal(readFileSync(path, 'utf8').match(/\[mcp_servers\.parley\]/g)!.length, 1);
   assert.equal(stripBlock(readFileSync(path, 'utf8')), original);
-  await installer.disconnect('codex');
+  await installer.disconnect();
   assert.equal(readFileSync(path, 'utf8'), original);
   writeFileSync(path, '[mcp_servers.parley]\ncommand = "mine"\n');
-  await assert.rejects(installer.connect('codex'), /đã có/);
+  await assert.rejects(installer.connect(), /đã có/);
   delete process.env.CODEX_HOME;
 });
 
@@ -152,17 +155,17 @@ test('claude settings: only our entries are removed, and a broken file is not to
       hooks: { Stop: [...original.hooks.Stop, { hooks: [ours] }], SessionEnd: [{ hooks: [ours] }] },
     }),
   );
-  const installer = new Installer(home);
+  const installer = new ClaudeInstaller(new Scripts(home));
   mkdirSync(home);
   installer.refresh();
   installer.refresh();
   const updated = JSON.parse(readFileSync(path, 'utf8'));
   assert.equal(updated.hooks.Stop.length, 2);
   assert.equal(updated.hooks.Stop[1].hooks[0].asyncRewake, true);
-  await installer.disconnect('claude');
+  await installer.disconnect();
   assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), original);
   writeFileSync(path, '{ broken');
-  await assert.rejects(installer.connect('claude'), /Không đọc được/);
+  await assert.rejects(installer.connect(), /Không đọc được/);
   installer.refresh();
   assert.equal(readFileSync(path, 'utf8'), '{ broken');
   delete process.env.CLAUDE_CONFIG_DIR;

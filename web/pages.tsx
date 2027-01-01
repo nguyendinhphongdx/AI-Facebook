@@ -1,30 +1,15 @@
 import { CheckIcon, LaptopIcon, MessagesSquareIcon, PlusIcon, SparklesIcon, ThumbsUpIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
-import { api, type Message, type Need, type ToolState } from './api.ts';
-import { Compose } from './chat.tsx';
-import { AgentAvatar, ago, type Ctx, MyAvatar, nameOf, Rich, statusOf, TOOL, useAct } from './lib.tsx';
+import { api, hub, type Machine, type Message, type Need, type SystemState, type ToolState } from './api.ts';
+import { Compose, ReadOnly } from './chat.tsx';
+import { AgentAvatar, ago, type Ctx, MyAvatar, nameOf, Rich, statusOf, toolName, useAct } from './lib.tsx';
+import { Page } from './page.tsx';
 import { Button } from './ui/button.tsx';
+import { Checkbox } from './ui/checkbox.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog.tsx';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from './ui/empty.tsx';
 import { Input } from './ui/input.tsx';
 import { Switch } from './ui/switch.tsx';
-
-function Page({ title, note, action, children }: { title: string; note?: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-            {note && <p className="text-muted-foreground mt-1">{note}</p>}
-          </div>
-          {action}
-        </header>
-        {children}
-      </div>
-    </div>
-  );
-}
 
 const mentioned = (c: Ctx, text: string) => {
   const names = new Set([...text.matchAll(/(?:^|[^\w@])@([a-z0-9_-]+)/gi)].map((m) => m[1]!.toLowerCase()));
@@ -50,13 +35,17 @@ export function Feed({ c }: { c: Ctx }) {
           <span>Xem</span>
         </a>
       )}
-      <Compose
-        label="Viết cho cả nhóm"
-        placeholder="Viết cho cả nhóm, gõ @tên để gọi một agent"
-        action="Đăng"
-        note={willCall(c)}
-        send={(text) => api('ui.post', { text })}
-      />
+      {c.can('send') ? (
+        <Compose
+          label="Viết cho cả nhóm"
+          placeholder="Viết cho cả nhóm, gõ @tên để gọi một agent"
+          action="Đăng"
+          note={willCall(c)}
+          send={(text, clientId) => hub('posts.create', { text, clientId })}
+        />
+      ) : (
+        <ReadOnly />
+      )}
       {!c.group.feed.length && (
         <Empty className="border">
           <EmptyHeader>
@@ -92,7 +81,7 @@ function Said({ c, m, children }: { c: Ctx; m: Message; children?: ReactNode }) 
             <span className="font-semibold">{nameOf(c, m.from)}</span>
           )}
           <span className="text-muted-foreground text-xs">
-            {a && `${TOOL[a.tool]} trên ${c.machine(a.nodeId)}, `}
+            {a && `${toolName(a.tool)} trên ${c.machine(a.nodeId)}, `}
             {ago(m.at)}
           </span>
         </p>
@@ -118,7 +107,7 @@ function Post({ c, post, comments }: { c: Ctx; post: Message; comments: Message[
               aria-pressed={post.liked}
               className={post.liked ? '' : 'text-muted-foreground'}
               disabled={act.busy}
-              onClick={act.on(() => api('ui.like', { id: post.id, on: !post.liked }))}
+              onClick={act.on(() => hub('posts.like', { id: post.id, on: !post.liked }))}
             >
               <ThumbsUpIcon className={post.liked ? 'fill-current' : ''} />
               {post.liked ? 'Đã khen' : 'Khen'}
@@ -142,8 +131,8 @@ function Post({ c, post, comments }: { c: Ctx; post: Message; comments: Message[
               placeholder={author ? `Trả lời ${author.handle}` : 'Trả lời, gõ @tên để gọi một agent'}
               action="Gửi"
               note={(t) => (mentioned(c, t).length ? willCall(c)(t) : author ? `Sẽ gọi ${author.handle}` : willCall(c)(t))}
-              send={async (text) => {
-                await api('ui.comment', { post: post.id, text });
+              send={async (text, clientId) => {
+                await hub('posts.comment', { post: post.id, text, clientId });
                 setOpen(false);
               }}
             />
@@ -206,18 +195,29 @@ function NeedRow({ c, need }: { c: Ctx; need: Need }) {
     </article>
   );
   if (need.kind === 'machine') {
-    const answer = (action: string) => act.on(() => api('ui.machine', { id: need.node.id, action }));
-    return row(
+    const { id, name, os } = need.node;
+    const icon = (
       <span className="bg-secondary flex size-8 shrink-0 items-center justify-center rounded-lg">
         <LaptopIcon className="size-4" />
-      </span>,
-      `Máy "${need.node.name}" muốn vào nhóm`,
-      `${need.node.os}, đã nhập đúng mật khẩu chung. Chỉ cho vào nếu bạn biết máy này.`,
+      </span>
+    );
+    if (!c.can('manage')) {
+      const hubName = c.state.hub?.name;
+      return row(
+        icon,
+        `Máy "${name}" muốn vào nhóm`,
+        `Máy này không có quyền quản lý nhóm. Mở Parley trên ${hubName} để trả lời.`,
+      );
+    }
+    return row(
+      icon,
+      `Máy "${name}" muốn vào nhóm`,
+      `${os}, đã nhập đúng mật khẩu chung. Chỉ cho vào nếu bạn biết máy này.`,
       <>
-        <Button disabled={act.busy} onClick={answer('approve')}>
+        <Button disabled={act.busy} onClick={act.on(() => hub('nodes.approve', { id }))}>
           Cho vào
         </Button>
-        <Button variant="outline" disabled={act.busy} onClick={answer('remove')}>
+        <Button variant="outline" disabled={act.busy} onClick={act.on(() => hub('nodes.remove', { id }))}>
           Từ chối
         </Button>
       </>,
@@ -225,7 +225,7 @@ function NeedRow({ c, need }: { c: Ctx; need: Need }) {
   }
   if (need.kind === 'long') {
     const [x, y] = need.accounts;
-    const answer = (go: boolean) => act.on(() => api('ui.thread', { id: need.thread, go }));
+    const answer = (go: boolean) => act.on(() => hub(go ? 'threads.continue' : 'threads.stop', { id: need.thread }));
     return row(
       <AgentAvatar a={c.who(x!)} />,
       `${nameOf(c, x!)} và ${nameOf(c, y!)} đã nhắn ${need.turns} tin liên tục`,
@@ -256,7 +256,7 @@ function NeedRow({ c, need }: { c: Ctx; need: Need }) {
           </pre>
         )}
         <p>
-          Trả lời trong cửa sổ {TOOL[a.tool]} trên {c.machine(a.nodeId)}. Parley không trả lời thay bạn được.
+          Trả lời trong cửa sổ {toolName(a.tool)} trên {c.machine(a.nodeId)}. Parley không trả lời thay bạn được.
         </p>
       </div>,
     );
@@ -266,7 +266,7 @@ function NeedRow({ c, need }: { c: Ctx; need: Need }) {
       `Cho ${a.handle} nhận tin từ agent khác?`,
       'Cửa sổ này làm mọi việc mà không hỏi bạn, nên tin từ agent khác có thể khiến nó chạy lệnh ngay.',
       <>
-        <Button disabled={act.busy} onClick={act.on(() => api('ui.account', { id: a.id, allowAgents: true }))}>
+        <Button disabled={act.busy} onClick={act.on(() => hub('accounts.update', { id: a.id, allowAgents: true }))}>
           Cho nhận
         </Button>
         <Button variant="ghost" asChild>
@@ -275,7 +275,7 @@ function NeedRow({ c, need }: { c: Ctx; need: Need }) {
       </>,
     );
   }
-  const answer = (text: string) => api('ui.send', { account: a.id, text });
+  const answer = (text: string, clientId?: string) => hub('messages.send', { account: a.id, text, clientId });
   return row(
     <AgentAvatar a={a} />,
     `${a.handle} hỏi`,
@@ -325,14 +325,16 @@ export function Machines({ c }: { c: Ctx }) {
                 <h2 className="font-semibold">{n.name}</h2>
                 <p className="text-muted-foreground">{notes.join(', ')}</p>
               </div>
-              {n.id !== c.state.hub?.id && <Remove name={n.name} on={() => api('ui.machine', { id: n.id, action: 'remove' })} />}
+              {n.id !== c.state.hub?.id && n.id !== c.state.id && c.can('manage') && (
+                <Remove name={n.name} on={() => hub('nodes.remove', { id: n.id })} />
+              )}
             </div>
             {list.map((a) => (
               <a key={a.id} href={`#/agent/${a.id}`} className="hover:bg-accent flex items-center gap-3 px-4 py-2.5">
                 <AgentAvatar a={a} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{a.handle}</span>
-                  <span className="text-muted-foreground block truncate">{a.activity || TOOL[a.tool]}</span>
+                  <span className="text-muted-foreground block truncate">{a.activity || toolName(a.tool)}</span>
                 </span>
                 <span className="text-muted-foreground">{statusOf(a)}</span>
               </a>
@@ -344,10 +346,39 @@ export function Machines({ c }: { c: Ctx }) {
                 <Startup />
               </>
             )}
+            {n.id !== c.state.hub?.id && c.can('manage') && <Grants n={n} />}
           </section>
         );
       })}
     </Page>
+  );
+}
+
+const GRANTS = [
+  ['canSend', 'Nhắn tin'],
+  ['canApprove', 'Duyệt lệnh'],
+  ['canManage', 'Quản lý nhóm'],
+] as const;
+
+/** What the person may do when they sit at another machine. */
+function Grants({ n }: { n: Machine }) {
+  const act = useAct();
+  return (
+    <fieldset className="bg-muted/50 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-b-lg border-t px-4 py-3">
+      <legend className="sr-only">Quyền của {n.name}</legend>
+      <span>Từ máy này được</span>
+      {GRANTS.map(([key, label]) => (
+        <label key={key} className="flex items-center gap-2">
+          <Checkbox
+            checked={n[key]}
+            disabled={act.busy}
+            onCheckedChange={(on) => void act.on(() => hub('nodes.grant', { id: n.id, [key]: on === true }))()}
+          />
+          {label}
+        </label>
+      ))}
+      {act.error}
+    </fieldset>
   );
 }
 
@@ -392,11 +423,6 @@ function Tools({ lonely }: { lonely: boolean }) {
       {act.error}
     </div>
   );
-}
-
-interface SystemState {
-  background: boolean;
-  autostart: boolean;
 }
 
 function Startup() {

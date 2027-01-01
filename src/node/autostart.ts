@@ -4,8 +4,8 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run } from '../platform.ts';
-import { PublicError } from '../protocol/rpc.ts';
-import { writePrivate } from './config.ts';
+import { PublicError } from '../protocol/errors.ts';
+import { writePrivate } from '../storage/private-file.ts';
 
 const PARTS = ['dist', 'dist-web', 'agent', 'package.json'];
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';

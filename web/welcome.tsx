@@ -1,6 +1,6 @@
 import { LaptopIcon, LoaderIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
-import { api, type State, type Tool, type ToolState } from './api.ts';
+import { api, type State, type ToolState } from './api.ts';
 import { useAct } from './lib.tsx';
 import { Button } from './ui/button.tsx';
 import { Checkbox } from './ui/checkbox.tsx';
@@ -174,7 +174,7 @@ function ChooseHub({ state, chosen }: { state: State; chosen: () => void }) {
 
 function Invite({ done }: { done: () => void }) {
   const [tools, setTools] = useState<ToolState[] | null>(null);
-  const [on, setOn] = useState<Record<Tool, boolean>>({ claude: true, codex: true });
+  const [on, setOn] = useState<Record<string, boolean>>({});
   const act = useAct();
   useEffect(() => void act.on(async () => setTools(await api<ToolState[]>('tools')))(), []);
   const found = tools?.filter((t) => t.installed) ?? [];
@@ -195,7 +195,7 @@ function Invite({ done }: { done: () => void }) {
           {found.map((t) => (
             <div key={t.tool} className="flex flex-col gap-2 p-4">
               <label className="flex items-center gap-3 font-medium">
-                <Checkbox checked={on[t.tool]} onCheckedChange={(v) => setOn({ ...on, [t.tool]: v === true })} />
+                <Checkbox checked={on[t.tool] ?? true} onCheckedChange={(v) => setOn({ ...on, [t.tool]: v === true })} />
                 {t.name}
               </label>
               <details className="text-muted-foreground pl-7">
@@ -215,7 +215,7 @@ function Invite({ done }: { done: () => void }) {
         <Button
           disabled={act.busy}
           onClick={act.on(async () => {
-            for (const t of found) if (on[t.tool]) await api('setup.tool', { tool: t.tool, on: true });
+            for (const t of found) if (on[t.tool] ?? true) await api('setup.tool', { tool: t.tool, on: true });
             done();
           })}
         >

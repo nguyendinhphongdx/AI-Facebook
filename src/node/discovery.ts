@@ -1,5 +1,6 @@
 import { createSocket, type Socket } from 'node:dgram';
 import { ipv4 } from '../platform.ts';
+import { boolean, type Infer, integer, object, optional, string } from '../protocol/schema.ts';
 
 /** A hint that a machine is at an address. Nothing in it is trusted: identity is proven when connecting. */
 export interface Peer {
@@ -20,6 +21,17 @@ const EVERY_MS = 3000;
 const FRESH_MS = 15_000;
 const MAX_PEERS = 200;
 
+const beacon = object({
+  app: string(),
+  id: string({ min: 1, max: 64 }),
+  name: string(),
+  os: string(),
+  port: integer(1, 65_535),
+  isHub: boolean,
+  hubId: optional(string({ max: 64 })),
+  reply: optional(boolean),
+});
+
 export class Discovery {
   private readonly found = new Map<string, Peer>();
   private readonly describe: () => Beacon;
@@ -35,7 +47,10 @@ export class Discovery {
   start(): Promise<boolean> {
     return new Promise((resolve) => {
       const socket = createSocket({ type: 'udp4', reuseAddr: true });
-      socket.on('error', () => (this.stop(), resolve(false))); // Typing an address still works.
+      socket.on('error', () => {
+        this.stop();
+        resolve(false); // Typing an address still works.
+      });
       socket.on('message', (raw, from) => this.hear(raw, from.address, from.port));
       socket.bind(this.port, () => {
         socket.setBroadcast(true);
@@ -68,25 +83,25 @@ export class Discovery {
   }
 
   private hear(raw: Buffer, address: string, port: number): void {
-    let b: any;
+    let b: Infer<typeof beacon>;
     try {
-      b = JSON.parse(raw.toString('utf8'));
+      b = beacon.parse(JSON.parse(raw.toString('utf8')), '');
     } catch {
-      return;
+      return; // Another program, or another version.
     }
-    if (b?.app !== APP || typeof b.id !== 'string' || !Number.isInteger(b.port) || b.id === this.describe().id) return;
+    if (b.app !== APP || b.id === this.describe().id) return;
     if (this.found.size >= MAX_PEERS && !this.found.has(b.id)) return;
     this.found.set(b.id, {
-      id: b.id.slice(0, 64),
-      name: String(b.name).slice(0, 60),
-      os: String(b.os).slice(0, 20),
+      id: b.id,
+      name: b.name.slice(0, 60),
+      os: b.os.slice(0, 20),
       port: b.port,
-      isHub: b.isHub === true,
-      hubId: typeof b.hubId === 'string' ? b.hubId.slice(0, 64) : null,
+      isHub: b.isHub,
+      hubId: b.hubId ?? null,
       address,
       seen: Date.now(),
     });
     // Answer directly: firewalls usually let a reply in where they block a broadcast.
-    if (b.reply !== true) this.send(address, port, true);
+    if (!b.reply) this.send(address, port, true);
   }
 }

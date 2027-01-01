@@ -6,11 +6,25 @@
 src/
   cli.ts            Đọc lệnh, khởi động
   platform.ts       Khác biệt giữa macOS, Windows, Linux
-  protocol/         Gọi qua lại giữa hai máy (rpc), mã hóa (secure)
-  hub/              Lưu trữ và mọi giới hạn (store), giao tin (hub)
-  node/             Cấu hình, tìm máy (discovery), kết nối và ghép máy (daemon)
-  adapters/         claude, codex, nội dung đưa cho agent (prompt), cài và gỡ (install)
-  local/            HTTP trên 127.0.0.1: web, MCP, hook
+  protocol/         Điều mọi bên phải hiểu giống nhau
+    model.ts        Kiểu dữ liệu chung
+    schema.ts       Kiểm tra dữ liệu từ bên ngoài
+    contract.ts     Mọi lệnh gửi lên hub: ai được gọi, với dữ liệu gì
+    rpc.ts          Hỏi và trả lời hai chiều; secure.ts mã hóa
+  storage/          SQLite, migration, ghi file riêng tư
+  hub/
+    hub.ts          Cửa vào duy nhất: kiểm lệnh, quyền, dữ liệu, rồi gọi service
+    group.ts        Ghép các phần dưới đây; không biết gì về mạng
+    policy/         Luật, là hàm thuần: giới hạn, quyền, đánh thức, đặt tên
+    services/       Việc hub làm, mỗi việc trong một transaction
+    repos/          Mọi SQL
+    migrations/     Đánh số, chỉ đi tới
+  node/             Kết nối và ghép máy (daemon), tìm máy, agent trên máy (agents), sổ bền (journal)
+  adapters/
+    adapter.ts      Hợp đồng của một công cụ
+    registry.ts     Nơi duy nhất liệt kê công cụ
+    claude/ codex/  Mỗi công cụ: windows (cửa sổ đang mở), install (cấu hình)
+  local/            HTTP trên 127.0.0.1: server (cửa), page (lệnh của trang)
 agent/              hook.cjs và mcp.cjs, chép sang ~/.parley/bin vì đường dẫn của npx không cố định
 scripts/probe/      Thử các CLI thật với model giả
 web/                Giao diện (React, Tailwind); web/ui là component của shadcn
@@ -18,20 +32,17 @@ web/                Giao diện (React, Tailwind); web/ui là component của sh
 
 ## Nguyên tắc
 
+- **Chiều phụ thuộc:** `protocol` và `storage` không biết ai. `hub` không biết `node` hay `adapters`. `adapters` không biết hub tồn tại. `web` chỉ gọi `local`, và chỉ mượn kiểu từ `src`.
 - Trên máy giữ tin nhắn, node vẫn nói chuyện với hub qua `rpc`, nên một máy và nhiều máy chạy cùng đường code.
-- Mọi SQL và mọi giới hạn nằm trong `hub/store.ts`. Đồng hồ được truyền vào để kiểm thử.
-- `adapters` không biết hub tồn tại. `web` chỉ gọi `local`.
+- SQL chỉ nằm trong `repos`, luật chỉ nằm trong `policy`. Đồng hồ được truyền vào để kiểm thử.
+- Dữ liệu từ ngoài kiểm một lần bằng `schema` ở cửa vào. JSON do công cụ khác quyết định mang kiểu `Foreign`, chỉ có trong `adapters`.
 - `agent/*.cjs` không dùng thư viện nào, và lỗi gì cũng phải kết thúc êm.
 
-## Hợp đồng của adapter
+## Thêm một lệnh
 
-```ts
-interface Adapter {
-  onChange: () => void; // danh sách phiên đã đổi
-  onAnswer: (deliveryId: string, text: string) => void; // lượt do tin này gây ra đã xong
-  sessions(): Session[];
-  deliver(d: Delivery): Promise<void>; // lỗi 'busy' nghĩa là chờ, không tính là thất bại
-}
-```
+Khai báo trong `protocol/contract.ts` kèm quyền và schema, rồi viết phần xử lý trong `hub/hub.ts`. Thiếu một trong hai thì không biên dịch được.
+`test/contract.test.ts` tự thử lệnh mới với một máy không có quyền.
 
-Thêm một công cụ mới: viết một adapter, và phần cài đặt.
+## Thêm một công cụ
+
+Tạo thư mục trong `adapters/` theo `ToolAdapter`, thêm một dòng vào `registry.ts` và tên hiển thị trong `protocol/model.ts`.

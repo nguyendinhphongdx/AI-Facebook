@@ -6,11 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": [
-      "**",
-      "!web/ui",
-      "!package-lock.json"
-    ]
+    "includes": ["**", "!web/ui", "!package-lock.json", "!**/*.md"]
   },
   "formatter": {
     "indentStyle": "space",
@@ -40,16 +36,20 @@
         "noExplicitAny": "error",
         "noAssignInExpressions": "error",
         "noArrayIndexKey": "off"
+      },
+      "a11y": {
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": {
+            "inputComponents": ["Checkbox", "Switch", "Textarea"]
+          }
+        }
       }
     }
   },
   "overrides": [
     {
-      "includes": [
-        "test/**",
-        "scripts/**",
-        "agent/**"
-      ],
+      "includes": ["test/**", "scripts/**", "agent/**"],
       "linter": {
         "rules": {
           "suspicious": {
