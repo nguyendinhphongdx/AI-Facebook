@@ -1,5 +1,5 @@
 import { PublicError, type Rpc } from '../protocol/rpc.ts';
-import { HUMAN, type Account, type Message, type Session, type Store } from './store.ts';
+import { type Account, HUMAN, type Message, type Session, type Store } from './store.ts';
 
 const str = (v: unknown, name: string): string => {
   if (typeof v !== 'string') throw new PublicError('bad_request', `"${name}" must be text.`);
@@ -71,10 +71,20 @@ export class Hub {
     if (!rpc || !d) return;
     const from = d.message.from === HUMAN ? null : this.store.account(d.message.from);
     try {
-      await rpc.call('deliver', {
-        id: d.id, tool: account.tool, sessionId: account.sessionId, handle: account.handle,
-        from: from ? from.handle : null, isPost: d.message.to === null, text: d.message.text, expectsReply: d.message.expectsReply,
-      }, 45_000);
+      await rpc.call(
+        'deliver',
+        {
+          id: d.id,
+          tool: account.tool,
+          sessionId: account.sessionId,
+          handle: account.handle,
+          from: from ? from.handle : null,
+          isPost: d.message.to === null,
+          text: d.message.text,
+          expectsReply: d.message.expectsReply,
+        },
+        45_000,
+      );
       if (this.stopped) return;
       this.store.delivered(d.id);
       this.store.setStatus(account.id, 'busy');
@@ -112,9 +122,17 @@ export class Hub {
         const q = typeof p.query === 'string' ? p.query.toLowerCase() : '';
         return {
           you: me.handle,
-          agents: s.accounts().filter((a) => a.id !== me.id).map((a) => ({
-            name: a.handle, tool: a.tool, machine: machines.get(a.nodeId) ?? '', status: a.paused ? 'paused' : a.status, activity: a.activity,
-          })).filter((a) => Object.values(a).join(' ').toLowerCase().includes(q)),
+          agents: s
+            .accounts()
+            .filter((a) => a.id !== me.id)
+            .map((a) => ({
+              name: a.handle,
+              tool: a.tool,
+              machine: machines.get(a.nodeId) ?? '',
+              status: a.paused ? 'paused' : a.status,
+              activity: a.activity,
+            }))
+            .filter((a) => Object.values(a).join(' ').toLowerCase().includes(q)),
         };
       }
       case 'agent.send': {
@@ -122,20 +140,33 @@ export class Hub {
         if (me.paused || s.pausedAll) throw new PublicError('paused', 'A person paused you. Stop messaging.');
         const target = str(p.to, 'to').toLowerCase() === HUMAN ? null : s.byHandle(str(p.to, 'to'));
         const m = s.send({
-          from: me.id, to: target?.id ?? HUMAN, text: str(p.text, 'text'), expectsReply: p.expectsReply !== false,
+          from: me.id,
+          to: target?.id ?? HUMAN,
+          text: str(p.text, 'text'),
+          expectsReply: p.expectsReply !== false,
           options: Array.isArray(p.options) ? p.options : [],
         });
         this.changed();
         const wait = Math.min(Math.max(Number(p.waitSeconds) || 0, 0), 50) * 1000;
         const reply = wait && m.expectsReply ? await this.waitFor(m.id, wait) : null;
-        return { sent: m.id, status: target ? (target.paused ? 'paused' : target.status) : 'shown to the person', reply: reply?.text ?? null };
+        return {
+          sent: m.id,
+          status: target ? (target.paused ? 'paused' : target.status) : 'shown to the person',
+          reply: reply?.text ?? null,
+        };
       }
       case 'agent.post': {
         const me = agent();
         if (me.paused || s.pausedAll) throw new PublicError('paused', 'A person paused you. Stop posting.');
         const m = s.post(me.id, str(p.text, 'text'));
         this.changed();
-        return { posted: m.id, woke: s.mentions(m.text).filter((a) => a.id !== me.id).map((a) => a.handle) };
+        return {
+          posted: m.id,
+          woke: s
+            .mentions(m.text)
+            .filter((a) => a.id !== me.id)
+            .map((a) => a.handle),
+        };
       }
       case 'agent.feed': {
         agent();
@@ -150,8 +181,15 @@ export class Hub {
       // ---- from the person, on any machine ----
       case 'ui.state':
         return {
-          pausedAll: s.pausedAll, accounts: s.accounts(), needs: s.needs(), feed: s.feed(), latest: s.latest(),
-          nodes: s.nodes().filter((n) => n.approved).map((n) => ({ ...n, online: this.rpcs.has(n.id) })),
+          pausedAll: s.pausedAll,
+          accounts: s.accounts(),
+          needs: s.needs(),
+          feed: s.feed(),
+          latest: s.latest(),
+          nodes: s
+            .nodes()
+            .filter((n) => n.approved)
+            .map((n) => ({ ...n, online: this.rpcs.has(n.id) })),
         };
       case 'ui.conversation':
         return s.conversation(str(p.account, 'account'));

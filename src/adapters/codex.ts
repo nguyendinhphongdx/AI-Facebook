@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Session } from '../hub/store.ts';
 import { countCodexWindows, run } from '../platform.ts';
 import { PublicError } from '../protocol/rpc.ts';
-import { buildPrompt, marker, type Delivery } from './prompt.ts';
+import { buildPrompt, type Delivery, marker } from './prompt.ts';
 
 const RECENT_MS = 12 * 3_600_000;
 const CHUNK = 1 << 20;
@@ -27,7 +27,12 @@ interface Rollout {
 export function readEvent(r: Rollout, line: any, pending: ReadonlySet<string>): string | null {
   const p = line?.payload;
   if (line?.type === 'session_meta') {
-    if (typeof p?.id === 'string' && typeof p.cwd === 'string' && !/exec|sdk|mcp/i.test(String(p.originator)) && (p.thread_source ?? 'user') === 'user') {
+    if (
+      typeof p?.id === 'string' &&
+      typeof p.cwd === 'string' &&
+      !/exec|sdk|mcp/i.test(String(p.originator)) &&
+      (p.thread_source ?? 'user') === 'user'
+    ) {
       r.session = { tool: 'codex', id: p.id, cwd: p.cwd.replace(/^\\\\\?\\/, ''), status: 'idle' };
     }
     return null;
@@ -36,7 +41,9 @@ export function readEvent(r: Rollout, line: any, pending: ReadonlySet<string>): 
   const at = Date.parse(line.timestamp);
   if (at) r.active = at;
   if (line.type === 'turn_context') {
-    r.session.unguarded = p?.approval_policy === 'never' && /danger|full|disabled/i.test(String(p.sandbox_policy?.type ?? p.permission_profile?.type));
+    r.session.unguarded =
+      p?.approval_policy === 'never' &&
+      /danger|full|disabled/i.test(String(p.sandbox_policy?.type ?? p.permission_profile?.type));
   }
   // The user's words appear under more than one event type across versions.
   if (pending.size && (p?.type === 'user_message' || p?.role === 'user')) {
@@ -49,7 +56,7 @@ export function readEvent(r: Rollout, line: any, pending: ReadonlySet<string>): 
     r.session.status = 'idle';
     const done = r.current;
     r.current = null;
-    if (done) return `${done} ${p.type === 'task_complete' ? p.last_agent_message ?? '' : ''}`;
+    if (done) return `${done} ${p.type === 'task_complete' ? (p.last_agent_message ?? '') : ''}`;
   }
   return null;
 }
@@ -79,8 +86,14 @@ export class CodexAdapter {
     guard(() => this.scan())();
     void count();
     this.timers = [
-      setInterval(guard(() => this.scan()), 4000),
-      setInterval(guard(() => this.read()), 700),
+      setInterval(
+        guard(() => this.scan()),
+        4000,
+      ),
+      setInterval(
+        guard(() => this.read()),
+        700,
+      ),
       setInterval(() => void count(), 10_000),
     ];
   }

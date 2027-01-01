@@ -2,31 +2,31 @@
 
 ## Stack
 
-| Phần | Chọn | Vì sao |
-|---|---|---|
-| Ngôn ngữ | TypeScript, chế độ `strict` | Cài bằng `npx`, một ngôn ngữ cho cả web |
-| Chạy trên | Node.js ≥ 22.13 | Có sẵn SQLite |
-| HTTP | `node:http` | Vài đường dẫn, không cần framework |
-| Giữa các máy | JSON từng dòng trên `node:tls` | Không cần thư viện |
-| Dữ liệu | `node:sqlite` | Không cần biên dịch trên Windows. Node còn ghi là thử nghiệm, nên mọi SQL nằm trong `hub/` để đổi được |
-| MCP | Tự viết phần cần dùng, kiểm thử bằng SDK chính thức | Chạy được ngoài gói npm |
-| Web | React, Tailwind, shadcn/ui, đóng gói bằng esbuild | Component có sẵn, dễ bảo trì |
-| Test | `node:test` | |
-| Kiểm tra code | `tsc` | |
-| CI | GitHub Actions: Linux, macOS, Windows | Lỗi Windows đầu tiên chỉ lộ ra khi chạy thật |
+| Phần          | Chọn                                                | Vì sao                                                                                                 |
+| ------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Ngôn ngữ      | TypeScript, chế độ `strict`                         | Cài bằng `npx`, một ngôn ngữ cho cả web                                                                |
+| Chạy trên     | Node.js ≥ 22.13                                     | Có sẵn SQLite                                                                                          |
+| HTTP          | `node:http`                                         | Vài đường dẫn, không cần framework                                                                     |
+| Giữa các máy  | JSON từng dòng trên `node:tls`                      | Không cần thư viện                                                                                     |
+| Dữ liệu       | `node:sqlite`                                       | Không cần biên dịch trên Windows. Node còn ghi là thử nghiệm, nên mọi SQL nằm trong `hub/` để đổi được |
+| MCP           | Tự viết phần cần dùng, kiểm thử bằng SDK chính thức | Chạy được ngoài gói npm                                                                                |
+| Web           | React, Tailwind, shadcn/ui, đóng gói bằng esbuild   | Component có sẵn, dễ bảo trì                                                                           |
+| Test          | `node:test`                                         |                                                                                                        |
+| Kiểm tra code | `tsc`                                               |                                                                                                        |
+| CI            | GitHub Actions: Linux, macOS, Windows               | Lỗi Windows đầu tiên chỉ lộ ra khi chạy thật                                                           |
 
 Không có thư viện lúc chạy. Thêm cái đầu tiên phải ghi vào [quyết định](09-quyet-dinh.md).
 
 ## Đặt tên
 
-| Loại | Quy ước | Ví dụ |
-|---|---|---|
-| File, thư mục | `kebab-case` | `session-watcher.ts` |
-| Kiểu, lớp | `PascalCase`, không có tiền tố `I` | `Delivery` |
-| Hàm, biến | `camelCase`; hàm bắt đầu bằng động từ | `claimNext` |
-| Biến có đơn vị | Kèm đơn vị | `leaseMs`, `costUsd` |
-| Cột SQL | `snake_case` | `lease_until` |
-| Mã lỗi, tên MCP tool | `snake_case`, tiếng Anh | `thread_limit` |
+| Loại                 | Quy ước                               | Ví dụ                |
+| -------------------- | ------------------------------------- | -------------------- |
+| File, thư mục        | `kebab-case`                          | `session-watcher.ts` |
+| Kiểu, lớp            | `PascalCase`, không có tiền tố `I`    | `Delivery`           |
+| Hàm, biến            | `camelCase`; hàm bắt đầu bằng động từ | `claimNext`          |
+| Biến có đơn vị       | Kèm đơn vị                            | `leaseMs`, `costUsd` |
+| Cột SQL              | `snake_case`                          | `lease_until`        |
+| Mã lỗi, tên MCP tool | `snake_case`, tiếng Anh               | `thread_limit`       |
 
 Dùng đúng từ trong [bảng khái niệm](01-san-pham.md#khái-niệm): `session` là cửa sổ agent, `node` là máy, `hub` là máy chủ.
 
@@ -50,14 +50,14 @@ Dùng đúng từ trong [bảng khái niệm](01-san-pham.md#khái-niệm): `ses
 
 ## Test
 
-| Loại | Ở đâu | Kiểm gì |
-|---|---|---|
-| Luật | `core/` | Mọi giới hạn, mọi trạng thái, đồng hồ giả |
-| Hợp đồng | Mọi adapter | Cùng một bộ test: giao, bận, dừng, cài và gỡ |
-| Hai máy | Hai node trong một tiến trình | Tìm nhau, mất nối, gửi trùng, một chiều bị chặn |
-| Web | Playwright | Năm luồng chính, màn hình 390px và 1360px |
-| CLI thật, model giả | `npm run probe` | Mọi điều adapter dựa vào. Chạy lại khi có bản CLI mới |
-| CLI thật | Chạy tay trước mỗi bản phát hành | Claude và Codex thật, trên cả ba hệ điều hành |
+| Loại                | Ở đâu                            | Kiểm gì                                               |
+| ------------------- | -------------------------------- | ----------------------------------------------------- |
+| Luật                | `core/`                          | Mọi giới hạn, mọi trạng thái, đồng hồ giả             |
+| Hợp đồng            | Mọi adapter                      | Cùng một bộ test: giao, bận, dừng, cài và gỡ          |
+| Hai máy             | Hai node trong một tiến trình    | Tìm nhau, mất nối, gửi trùng, một chiều bị chặn       |
+| Web                 | Playwright                       | Năm luồng chính, màn hình 390px và 1360px             |
+| CLI thật, model giả | `npm run probe`                  | Mọi điều adapter dựa vào. Chạy lại khi có bản CLI mới |
+| CLI thật            | Chạy tay trước mỗi bản phát hành | Claude và Codex thật, trên cả ba hệ điều hành         |
 
 Sửa lỗi nào thì thêm test cho lỗi đó. Không dùng `sleep` cố định để chờ, hãy chờ điều kiện.
 

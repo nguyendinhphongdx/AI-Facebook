@@ -71,7 +71,8 @@ export class Autostart {
       return;
     }
     const command = runCommand(this.command);
-    if (command.length > RUN_LIMIT) throw new PublicError('too_long', 'Đường dẫn trên máy này quá dài nên Windows không tự chạy được Parley.');
+    if (command.length > RUN_LIMIT)
+      throw new PublicError('too_long', 'Đường dẫn trên máy này quá dài nên Windows không tự chạy được Parley.');
     const r = await run('reg', ['add', RUN_KEY, '/v', this.name, '/t', 'REG_SZ', '/d', command, '/f']);
     if (!r.ok) throw new PublicError('registry', `Windows không cho đăng ký tự chạy: ${r.out.slice(0, 200)}`);
   }

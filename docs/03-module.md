@@ -27,10 +27,10 @@ web/                Giao diện (React, Tailwind); web/ui là component của sh
 
 ```ts
 interface Adapter {
-  onChange: () => void;                                  // danh sách phiên đã đổi
-  onAnswer: (deliveryId: string, text: string) => void;  // lượt do tin này gây ra đã xong
+  onChange: () => void; // danh sách phiên đã đổi
+  onAnswer: (deliveryId: string, text: string) => void; // lượt do tin này gây ra đã xong
   sessions(): Session[];
-  deliver(d: Delivery): Promise<void>;                   // lỗi 'busy' nghĩa là chờ, không tính là thất bại
+  deliver(d: Delivery): Promise<void>; // lỗi 'busy' nghĩa là chờ, không tính là thất bại
 }
 ```
 

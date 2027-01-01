@@ -165,7 +165,10 @@ export class Store {
     this.run(
       `INSERT INTO nodes (id, name, os, last_seen) VALUES (?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET name = excluded.name, os = excluded.os, last_seen = excluded.last_seen, approved = 0, key = NULL`,
-      id, name, os, this.now(),
+      id,
+      name,
+      os,
+      this.now(),
     );
   }
   approveNode(id: string): Buffer {
@@ -194,7 +197,11 @@ export class Store {
   }
   nodes(): NodeRow[] {
     return this.all('SELECT * FROM nodes ORDER BY name').map((r) => ({
-      id: r.id, name: r.name, os: r.os, approved: !!r.approved, lastSeen: r.last_seen,
+      id: r.id,
+      name: r.name,
+      os: r.os,
+      approved: !!r.approved,
+      lastSeen: r.last_seen,
     }));
   }
 
@@ -210,24 +217,44 @@ export class Store {
       const open = this.all('SELECT * FROM accounts WHERE node_id = ? AND session_id IS NOT NULL', nodeId);
       for (const a of open) {
         if (!sessions.some((s) => s.id === a.session_id && s.tool === a.tool)) {
-          this.run(`UPDATE accounts SET status = 'offline', session_id = NULL, activity = '', last_seen = ? WHERE id = ?`, now, a.id);
+          this.run(
+            `UPDATE accounts SET status = 'offline', session_id = NULL, activity = '', last_seen = ? WHERE id = ?`,
+            now,
+            a.id,
+          );
         }
       }
       for (const s of sessions) {
-        let row = this.get('SELECT id FROM accounts WHERE node_id = ? AND tool = ? AND session_id = ?', nodeId, s.tool, s.id)
-          ?? this.get(
+        let row =
+          this.get('SELECT id FROM accounts WHERE node_id = ? AND tool = ? AND session_id = ?', nodeId, s.tool, s.id) ??
+          this.get(
             `SELECT id FROM accounts WHERE node_id = ? AND tool = ? AND cwd = ? AND session_id IS NULL
-              ORDER BY last_seen DESC LIMIT 1`, nodeId, s.tool, s.cwd);
+              ORDER BY last_seen DESC LIMIT 1`,
+            nodeId,
+            s.tool,
+            s.cwd,
+          );
         if (!row) {
           row = { id: randomUUID() };
           this.run(
             `INSERT INTO accounts (id, handle, node_id, tool, cwd, status, cap, last_seen) VALUES (?, ?, ?, ?, ?, 'idle', ?, ?)`,
-            row.id, this.freeHandle(s.cwd), nodeId, s.tool, s.cwd, LIMITS.runsPerDay, now,
+            row.id,
+            this.freeHandle(s.cwd),
+            nodeId,
+            s.tool,
+            s.cwd,
+            LIMITS.runsPerDay,
+            now,
           );
         }
         this.run(
           'UPDATE accounts SET session_id = ?, status = ?, unguarded = ?, asking = ?, last_seen = ? WHERE id = ?',
-          s.id, s.status, s.unguarded ? 1 : 0, s.status === 'ask' ? (s.asking ?? '').slice(0, 600) : '', now, row.id,
+          s.id,
+          s.status,
+          s.unguarded ? 1 : 0,
+          s.status === 'ask' ? (s.asking ?? '').slice(0, 600) : '',
+          now,
+          row.id,
         );
       }
     });
@@ -235,8 +262,15 @@ export class Store {
 
   private freeHandle(cwd: string): string {
     const name = cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? '';
-    const base = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
-      .replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'du-an';
+    const base =
+      name
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[đĐ]/g, 'd')
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40) || 'du-an';
     for (let n = 1; ; n++) {
       const handle = n === 1 ? base : `${base}-${n}`;
       if (handle !== HUMAN && !this.get('SELECT 1 FROM accounts WHERE handle = ?', handle)) return handle;
@@ -244,8 +278,19 @@ export class Store {
   }
 
   private readonly toAccount = (r: Row): Account => ({
-    id: r.id, handle: r.handle, nodeId: r.node_id, tool: r.tool, cwd: r.cwd, sessionId: r.session_id, status: r.status,
-    activity: r.activity, asking: r.asking, paused: !!r.paused, cap: r.cap, unguarded: !!r.unguarded, allowAgents: !!r.allow_agents,
+    id: r.id,
+    handle: r.handle,
+    nodeId: r.node_id,
+    tool: r.tool,
+    cwd: r.cwd,
+    sessionId: r.session_id,
+    status: r.status,
+    activity: r.activity,
+    asking: r.asking,
+    paused: !!r.paused,
+    cap: r.cap,
+    unguarded: !!r.unguarded,
+    allowAgents: !!r.allow_agents,
     lastSeen: r.last_seen,
     runs: this.get('SELECT count(*) AS n FROM deliveries WHERE account = ? AND delivered_at > ?', r.id, this.now() - DAY)!.n,
   });
@@ -253,7 +298,8 @@ export class Store {
   /** Accounts that are open, or were in the last week. */
   accounts(): Account[] {
     return this.all(
-      `SELECT * FROM accounts WHERE session_id IS NOT NULL OR last_seen > ? ORDER BY handle`, this.now() - EXPIRE_MS,
+      `SELECT * FROM accounts WHERE session_id IS NOT NULL OR last_seen > ? ORDER BY handle`,
+      this.now() - EXPIRE_MS,
     ).map(this.toAccount);
   }
   account(id: string): Account {
@@ -292,8 +338,18 @@ export class Store {
   // ---- messages ----
 
   private readonly toMessage = (r: Row): Message => ({
-    id: r.id, seq: r.seq, thread: r.thread, from: r.sender, to: r.recipient, text: r.text, expectsReply: !!r.expects_reply,
-    replyTo: r.reply_to, options: JSON.parse(r.options), at: r.at, liked: !!r.liked, delivery: r.delivery ?? null,
+    id: r.id,
+    seq: r.seq,
+    thread: r.thread,
+    from: r.sender,
+    to: r.recipient,
+    text: r.text,
+    expectsReply: !!r.expects_reply,
+    replyTo: r.reply_to,
+    options: JSON.parse(r.options),
+    at: r.at,
+    liked: !!r.liked,
+    delivery: r.delivery ?? null,
   });
 
   message(id: string): Message {
@@ -303,26 +359,49 @@ export class Store {
   }
 
   private insert(m: {
-    thread: string; from: string; to: string | null; text: string; expectsReply: boolean; replyTo?: string | null; options?: string[];
+    thread: string;
+    from: string;
+    to: string | null;
+    text: string;
+    expectsReply: boolean;
+    replyTo?: string | null;
+    options?: string[];
   }): Message {
     const text = m.text.replaceAll('\0', '').trim();
     if (!text) throw new PublicError('empty', 'Tin nhắn đang trống.');
     if (text.length > LIMITS.textLength) {
-      throw new PublicError('too_long', `Text is longer than ${LIMITS.textLength} characters. Shorten it, or name a file or branch instead.`);
+      throw new PublicError(
+        'too_long',
+        `Text is longer than ${LIMITS.textLength} characters. Shorten it, or name a file or branch instead.`,
+      );
     }
     const id = randomUUID();
     const now = this.now();
     this.run(
       `INSERT INTO messages (id, thread, sender, recipient, text, expects_reply, reply_to, options, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      id, m.thread, m.from, m.to, text, m.expectsReply ? 1 : 0, m.replyTo ?? null,
-      JSON.stringify((m.options ?? []).slice(0, 4).map((o) => String(o).slice(0, 60))), now,
+      id,
+      m.thread,
+      m.from,
+      m.to,
+      text,
+      m.expectsReply ? 1 : 0,
+      m.replyTo ?? null,
+      JSON.stringify((m.options ?? []).slice(0, 4).map((o) => String(o).slice(0, 60))),
+      now,
     );
     this.run('UPDATE threads SET updated_at = ? WHERE id = ?', now, m.thread);
     return this.message(id);
   }
 
   private deliver(message: Message, account: string, status: 'queued' | 'held' = 'queued'): void {
-    this.run('INSERT INTO deliveries (id, message, account, status, at) VALUES (?, ?, ?, ?, ?)', randomUUID(), message.id, account, status, this.now());
+    this.run(
+      'INSERT INTO deliveries (id, message, account, status, at) VALUES (?, ?, ?, ?, ?)',
+      randomUUID(),
+      message.id,
+      account,
+      status,
+      this.now(),
+    );
   }
 
   /**
@@ -331,7 +410,13 @@ export class Store {
    * and waits for a person; anything after it is refused.
    */
   send(m: {
-    from: string; to: string; text: string; expectsReply: boolean; replyTo?: string | null; options?: string[]; consumed?: boolean;
+    from: string;
+    to: string;
+    text: string;
+    expectsReply: boolean;
+    replyTo?: string | null;
+    options?: string[];
+    consumed?: boolean;
   }): Message {
     return this.tx(() => {
       const now = this.now();
@@ -343,13 +428,28 @@ export class Store {
         this.run('INSERT INTO threads (id, pair, updated_at) VALUES (?, ?, ?)', thread.id, pair, now);
       }
       const withHuman = m.from === HUMAN || m.to === HUMAN;
-      if (thread.closed && m.from !== HUMAN) throw new PublicError('stopped', 'A person stopped this conversation. Do not try again.');
+      if (thread.closed && m.from !== HUMAN)
+        throw new PublicError('stopped', 'A person stopped this conversation. Do not try again.');
       const turns = now - thread.updated_at > LIMITS.threadResetMs ? 0 : thread.turns;
       const full = !withHuman && turns >= LIMITS.threadTurns;
-      if (full && this.get(`SELECT 1 FROM deliveries d JOIN messages m ON m.id = d.message WHERE m.thread = ? AND d.status = 'held'`, thread.id)) {
-        throw new PublicError('waiting_for_person', 'This conversation is long and waits for a person to let it continue. Do not try again.');
+      if (
+        full &&
+        this.get(
+          `SELECT 1 FROM deliveries d JOIN messages m ON m.id = d.message WHERE m.thread = ? AND d.status = 'held'`,
+          thread.id,
+        )
+      ) {
+        throw new PublicError(
+          'waiting_for_person',
+          'This conversation is long and waits for a person to let it continue. Do not try again.',
+        );
       }
-      this.run('UPDATE threads SET turns = ?, closed = ? WHERE id = ?', withHuman ? 0 : turns + 1, withHuman ? 0 : thread.closed, thread.id);
+      this.run(
+        'UPDATE threads SET turns = ?, closed = ? WHERE id = ?',
+        withHuman ? 0 : turns + 1,
+        withHuman ? 0 : thread.closed,
+        thread.id,
+      );
       const message = this.insert({ ...m, thread: thread.id });
       if (m.to !== HUMAN && !m.consumed) this.deliver(message, m.to, full ? 'held' : 'queued');
       return message;
@@ -364,7 +464,8 @@ export class Store {
       }
       this.run(
         `UPDATE deliveries SET status = ? WHERE status IN ('held', 'queued') AND message IN (SELECT id FROM messages WHERE thread = ?)`,
-        go ? 'queued' : 'stopped', id,
+        go ? 'queued' : 'stopped',
+        id,
       );
     });
   }
@@ -383,9 +484,11 @@ export class Store {
       if (from !== HUMAN) {
         const n = this.get(
           `SELECT count(*) AS n FROM messages m JOIN threads t ON t.id = m.thread WHERE t.pair IS NULL AND m.sender = ? AND m.reply_to IS NULL AND m.at > ?`,
-          from, this.now() - 3_600_000,
+          from,
+          this.now() - 3_600_000,
         )!.n;
-        if (n >= LIMITS.postsPerHour) throw new PublicError('too_many_posts', 'You posted a lot this hour. Do not post again for now.');
+        if (n >= LIMITS.postsPerHour)
+          throw new PublicError('too_many_posts', 'You posted a lot this hour. Do not post again for now.');
       }
       const thread = randomUUID();
       this.run('INSERT INTO threads (id, updated_at) VALUES (?, ?)', thread, this.now());
@@ -399,7 +502,8 @@ export class Store {
   comment(postId: string, text: string): Message {
     return this.tx(() => {
       const post = this.message(postId);
-      if (!this.get('SELECT 1 FROM threads WHERE id = ? AND pair IS NULL', post.thread)) throw new PublicError('unknown_message', 'Không tìm thấy bài này.');
+      if (!this.get('SELECT 1 FROM threads WHERE id = ? AND pair IS NULL', post.thread))
+        throw new PublicError('unknown_message', 'Không tìm thấy bài này.');
       const message = this.insert({ thread: post.thread, from: HUMAN, to: null, text, expectsReply: true, replyTo: postId });
       const named = this.mentions(text).map((a) => a.id);
       for (const id of named.length ? named : post.from === HUMAN ? [] : [post.from]) this.deliver(message, id);
@@ -418,12 +522,20 @@ export class Store {
     return this.tx(() => {
       const a = this.account(accountId);
       if (a.status !== 'idle' || a.paused || this.pausedAll || a.runs >= a.cap) return null;
-      if (this.get(`SELECT 1 FROM deliveries WHERE account = ? AND (status = 'sending' OR (status = 'delivered' AND delivered_at > ?))`, a.id, this.now() - STUCK_MS)) return null;
+      if (
+        this.get(
+          `SELECT 1 FROM deliveries WHERE account = ? AND (status = 'sending' OR (status = 'delivered' AND delivered_at > ?))`,
+          a.id,
+          this.now() - STUCK_MS,
+        )
+      )
+        return null;
       const onlyHuman = a.unguarded && !a.allowAgents;
       const d = this.get(
         `SELECT d.id, d.message FROM deliveries d JOIN messages m ON m.id = d.message
           WHERE d.account = ? AND d.status = 'queued' AND (? = 0 OR m.sender = '${HUMAN}') ORDER BY m.seq LIMIT 1`,
-        a.id, onlyHuman ? 1 : 0,
+        a.id,
+        onlyHuman ? 1 : 0,
       );
       if (!d) return null;
       this.run(`UPDATE deliveries SET status = 'sending', attempts = attempts + 1 WHERE id = ?`, d.id);
@@ -438,8 +550,14 @@ export class Store {
 
   /** Put a message back. Being busy is normal and does not use up an attempt. */
   undelivered(id: string, busy: boolean): void {
-    if (busy) this.run(`UPDATE deliveries SET status = 'queued', attempts = attempts - 1 WHERE id = ? AND status = 'sending'`, id);
-    else this.run(`UPDATE deliveries SET status = CASE WHEN attempts >= ? THEN 'failed' ELSE 'queued' END WHERE id = ? AND status = 'sending'`, MAX_ATTEMPTS, id);
+    if (busy)
+      this.run(`UPDATE deliveries SET status = 'queued', attempts = attempts - 1 WHERE id = ? AND status = 'sending'`, id);
+    else
+      this.run(
+        `UPDATE deliveries SET status = CASE WHEN attempts >= ? THEN 'failed' ELSE 'queued' END WHERE id = ? AND status = 'sending'`,
+        MAX_ATTEMPTS,
+        id,
+      );
   }
 
   /**
@@ -449,18 +567,28 @@ export class Store {
   answer(id: string, nodeId: string, text: string, isWaiting: (messageId: string) => boolean = () => false): Message | null {
     const d = this.get(
       `SELECT d.message, d.account FROM deliveries d JOIN accounts a ON a.id = d.account
-        WHERE d.id = ? AND a.node_id = ? AND d.status IN ('sending', 'delivered')`, id, nodeId);
+        WHERE d.id = ? AND a.node_id = ? AND d.status IN ('sending', 'delivered')`,
+      id,
+      nodeId,
+    );
     if (!d) return null;
     this.run(`UPDATE deliveries SET status = 'answered', delivered_at = coalesce(delivered_at, ?) WHERE id = ?`, this.now(), id);
     const asked = this.message(d.message);
     if (!asked.expectsReply || !text.trim()) return null;
     const short = text.length > LIMITS.textLength ? `${text.slice(0, LIMITS.textLength - 20)}\n… (cắt bớt)` : text;
     if (asked.to === null) {
-      return this.tx(() => this.insert({ thread: asked.thread, from: d.account, to: null, text: short, expectsReply: false, replyTo: asked.id }));
+      return this.tx(() =>
+        this.insert({ thread: asked.thread, from: d.account, to: null, text: short, expectsReply: false, replyTo: asked.id }),
+      );
     }
     try {
       return this.send({
-        from: d.account, to: asked.from, text: short, expectsReply: false, replyTo: asked.id, consumed: isWaiting(asked.id),
+        from: d.account,
+        to: asked.from,
+        text: short,
+        expectsReply: false,
+        replyTo: asked.id,
+        consumed: isWaiting(asked.id),
       });
     } catch (e) {
       if (e instanceof PublicError) return null; // Stopped by a person meanwhile.
@@ -485,42 +613,69 @@ export class Store {
 
   feed(limit = 40): { post: Message; comments: Message[] }[] {
     return this.all(
-      `${Store.WITH_DELIVERY} JOIN threads t ON t.id = m.thread WHERE t.pair IS NULL AND m.reply_to IS NULL ORDER BY m.seq DESC LIMIT ?`, limit,
+      `${Store.WITH_DELIVERY} JOIN threads t ON t.id = m.thread WHERE t.pair IS NULL AND m.reply_to IS NULL ORDER BY m.seq DESC LIMIT ?`,
+      limit,
     ).map((r) => ({
       post: this.toMessage(r),
-      comments: this.all(`${Store.WITH_DELIVERY} WHERE m.thread = ? AND m.seq > ? ORDER BY m.seq LIMIT 100`, r.thread, r.seq).map(this.toMessage),
+      comments: this.all(`${Store.WITH_DELIVERY} WHERE m.thread = ? AND m.seq > ? ORDER BY m.seq LIMIT 100`, r.thread, r.seq).map(
+        this.toMessage,
+      ),
     }));
   }
 
   /** The newest message each agent sent to the person, to tell what is unread. */
   latest(): Record<string, number> {
-    return Object.fromEntries(this.all(`SELECT sender, max(seq) AS seq FROM messages WHERE recipient = '${HUMAN}' GROUP BY sender`).map((r) => [r.sender, r.seq]));
+    return Object.fromEntries(
+      this.all(`SELECT sender, max(seq) AS seq FROM messages WHERE recipient = '${HUMAN}' GROUP BY sender`).map((r) => [
+        r.sender,
+        r.seq,
+      ]),
+    );
   }
 
   /** Everything an account said or was told in private, oldest first. */
   conversation(accountId: string, limit = 200): Message[] {
     return this.all(
       `${Store.WITH_DELIVERY} WHERE m.recipient IS NOT NULL AND (m.sender = ? OR m.recipient = ?) ORDER BY m.seq DESC LIMIT ?`,
-      accountId, accountId, limit,
-    ).reverse().map(this.toMessage);
+      accountId,
+      accountId,
+      limit,
+    )
+      .reverse()
+      .map(this.toMessage);
   }
 
   /** What a person has to decide. */
   needs(): Need[] {
     const questions = this.all(
       `SELECT m.* FROM messages m WHERE m.recipient = '${HUMAN}' AND m.expects_reply = 1 AND m.at > ?
-          AND NOT EXISTS (SELECT 1 FROM messages n WHERE n.thread = m.thread AND n.seq > m.seq) ORDER BY m.seq DESC`, this.now() - EXPIRE_MS);
+          AND NOT EXISTS (SELECT 1 FROM messages n WHERE n.thread = m.thread AND n.seq > m.seq) ORDER BY m.seq DESC`,
+      this.now() - EXPIRE_MS,
+    );
     const long = this.all(
       `SELECT t.id, t.pair, t.turns FROM threads t WHERE t.pair IS NOT NULL AND EXISTS (
-         SELECT 1 FROM deliveries d JOIN messages m ON m.id = d.message WHERE m.thread = t.id AND d.status = 'held')`);
+         SELECT 1 FROM deliveries d JOIN messages m ON m.id = d.message WHERE m.thread = t.id AND d.status = 'held')`,
+    );
     return [
       ...questions.map((r): Need => ({ kind: 'question', account: r.sender, message: this.toMessage(r) })),
-      ...this.accounts().filter((a) => a.status === 'ask').map((a): Need => ({ kind: 'permission', account: a.id })),
+      ...this.accounts()
+        .filter((a) => a.status === 'ask')
+        .map((a): Need => ({ kind: 'permission', account: a.id })),
       ...long.map((t): Need => ({ kind: 'long', thread: t.id, accounts: t.pair.split(' '), turns: t.turns })),
-      ...this.accounts().filter((a) => a.unguarded && !a.allowAgents && !!this.get(
-        `SELECT 1 FROM deliveries d JOIN messages m ON m.id = d.message WHERE d.account = ? AND d.status = 'queued' AND m.sender != '${HUMAN}'`, a.id,
-      )).map((a): Need => ({ kind: 'unguarded', account: a.id })),
-      ...this.nodes().filter((n) => !n.approved).map((n): Need => ({ kind: 'machine', node: n })),
+      ...this.accounts()
+        .filter(
+          (a) =>
+            a.unguarded &&
+            !a.allowAgents &&
+            !!this.get(
+              `SELECT 1 FROM deliveries d JOIN messages m ON m.id = d.message WHERE d.account = ? AND d.status = 'queued' AND m.sender != '${HUMAN}'`,
+              a.id,
+            ),
+        )
+        .map((a): Need => ({ kind: 'unguarded', account: a.id })),
+      ...this.nodes()
+        .filter((n) => !n.approved)
+        .map((n): Need => ({ kind: 'machine', node: n })),
     ];
   }
 }

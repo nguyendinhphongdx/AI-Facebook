@@ -22,7 +22,10 @@ const TOOLS = [
 
 const version = (program: string): string | null => {
   try {
-    return execFileSync(program, ['--version'], { encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('\n').at(-1)!;
+    return execFileSync(program, ['--version'], { encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'ignore'] })
+      .trim()
+      .split('\n')
+      .at(-1)!;
   } catch {
     return null;
   }
@@ -31,13 +34,17 @@ const version = (program: string): string | null => {
 const real = process.argv.includes('--real');
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const model = await startFakeModel();
-const reports = await Promise.all(TOOLS.filter((t) => !wanted.length || wanted.includes(t.id)).map(async (t) => {
-  const program = process.env[`PROBE_${t.id.toUpperCase()}`] ?? t.id;
-  const found = version(program);
-  if (!found) return { title: `${t.name}: không thấy, bỏ qua`, checks: [] as Check[] };
-  const checks = await (real ? probeDelegation(t.id, program) : t.probe(program, model)).catch((e): Check[] => [{ name: 'Chạy thử', ok: false, detail: String(e?.message ?? e) }]);
-  return { title: `${t.name} ${found}`, checks };
-}));
+const reports = await Promise.all(
+  TOOLS.filter((t) => !wanted.length || wanted.includes(t.id)).map(async (t) => {
+    const program = process.env[`PROBE_${t.id.toUpperCase()}`] ?? t.id;
+    const found = version(program);
+    if (!found) return { title: `${t.name}: không thấy, bỏ qua`, checks: [] as Check[] };
+    const checks = await (real ? probeDelegation(t.id, program) : t.probe(program, model)).catch((e): Check[] => [
+      { name: 'Chạy thử', ok: false, detail: String(e?.message ?? e) },
+    ]);
+    return { title: `${t.name} ${found}`, checks };
+  }),
+);
 model.close();
 
 for (const { title, checks } of reports) {

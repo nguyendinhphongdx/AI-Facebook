@@ -4,10 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { HUMAN, LIMITS, Store, type Session } from '../src/hub/store.ts';
+import { HUMAN, LIMITS, type Session, Store } from '../src/hub/store.ts';
 import { PublicError } from '../src/protocol/rpc.ts';
 
-const session = (id: string, cwd = `/work/${id}`, more: Partial<Session> = {}): Session => ({ tool: 'claude', id, cwd, status: 'idle', ...more });
+const session = (id: string, cwd = `/work/${id}`, more: Partial<Session> = {}): Session => ({
+  tool: 'claude',
+  id,
+  cwd,
+  status: 'idle',
+  ...more,
+});
 const code = (c: string) => (e: unknown) => e instanceof PublicError && e.code === c;
 
 function setup(...sessions: Session[]) {
@@ -76,7 +82,10 @@ test('a long conversation is held for a person, who can continue or stop it', ()
   const held = dm('a', 'b', 'one more');
   assert.equal(work('b'), null);
   assert.throws(() => dm('a', 'b'), code('waiting_for_person'));
-  assert.deepEqual(s.needs().map((n) => n.kind), ['long']);
+  assert.deepEqual(
+    s.needs().map((n) => n.kind),
+    ['long'],
+  );
   s.setThread(held.thread, true);
   assert.equal(work('b')!.asked.text, 'one more');
   s.setThread(held.thread, false);
@@ -112,7 +121,7 @@ test('a post wakes only the agents it names, and their answers become comments',
   assert.equal(work('a'), null, 'an answer never wakes anyone');
 });
 
-test('commenting on an agent\'s post reaches its author', () => {
+test("commenting on an agent's post reaches its author", () => {
   const { s, id, work } = setup();
   const post = s.post(id('a'), 'Xong rồi');
   s.comment(post.id, 'Tốt lắm, làm tiếp đi');
@@ -131,7 +140,10 @@ test('a window that never asks its user takes agent messages only when allowed',
   const { s, id, dm, work } = setup(session('a'), session('b', '/work/b', { unguarded: true }));
   dm('a', 'b', 'from an agent');
   assert.equal(work('b'), null);
-  assert.deepEqual(s.needs().map((n) => n.kind), ['unguarded']);
+  assert.deepEqual(
+    s.needs().map((n) => n.kind),
+    ['unguarded'],
+  );
   dm(HUMAN, 'b', 'from the person');
   assert.equal(work('b')!.asked.text, 'from the person');
   s.updateAccount(id('b'), { allowAgents: true });
@@ -154,7 +166,10 @@ test('one machine cannot answer for another, and joining needs approval', () => 
   assert.equal(s.answer(d.id, 'n2', 'fake'), null);
   s.requestJoin('n2', 'PC', 'Windows');
   assert.equal(s.nodeKey('n2'), null);
-  assert.deepEqual(s.needs().map((n) => n.kind), ['machine']);
+  assert.deepEqual(
+    s.needs().map((n) => n.kind),
+    ['machine'],
+  );
   assert.deepEqual(s.nodeKey('n2') ?? s.approveNode('n2'), s.nodeKey('n2'));
   s.removeNode('n2');
   assert.equal(s.nodeKey('n2'), null);

@@ -44,11 +44,21 @@ export class Installer {
     const [claude, codex] = await Promise.all([run('claude', ['--version']), run('codex', ['--version'])]);
     return [
       {
-        tool: 'claude', name: 'Claude Code', installed: claude.ok, connected: this.claudeConnected(),
-        changes: [`${claudeSettings()}: 6 hook, cho phép công cụ parley`, 'claude mcp add: MCP server parley', 'File cũ được sao lưu trước'],
+        tool: 'claude',
+        name: 'Claude Code',
+        installed: claude.ok,
+        connected: this.claudeConnected(),
+        changes: [
+          `${claudeSettings()}: 6 hook, cho phép công cụ parley`,
+          'claude mcp add: MCP server parley',
+          'File cũ được sao lưu trước',
+        ],
       },
       {
-        tool: 'codex', name: 'Codex', installed: codex.ok, connected: read(codexConfig()).includes(BEGIN),
+        tool: 'codex',
+        name: 'Codex',
+        installed: codex.ok,
+        connected: read(codexConfig()).includes(BEGIN),
         changes: [`${codexConfig()}: MCP server parley`, 'File cũ được sao lưu trước'],
       },
     ];
@@ -144,8 +154,14 @@ export class Installer {
     }
     // JSON strings are valid TOML strings. A table at the end cannot affect what is above it.
     const block = [
-      BEGIN, '[mcp_servers.parley]', `command = ${JSON.stringify(process.execPath)}`,
-      `args = ${JSON.stringify([this.mcp, 'codex'])}`, 'default_tools_approval_mode = "approve"', 'tool_timeout_sec = 60', END, '',
+      BEGIN,
+      '[mcp_servers.parley]',
+      `command = ${JSON.stringify(process.execPath)}`,
+      `args = ${JSON.stringify([this.mcp, 'codex'])}`,
+      'default_tools_approval_mode = "approve"',
+      'tool_timeout_sec = 60',
+      END,
+      '',
     ].join('\n');
     save(codexConfig(), `${rest.trimEnd()}${rest.trim() ? '\n\n' : ''}${block}`);
   }

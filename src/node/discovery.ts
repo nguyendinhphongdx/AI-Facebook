@@ -77,8 +77,14 @@ export class Discovery {
     if (b?.app !== APP || typeof b.id !== 'string' || !Number.isInteger(b.port) || b.id === this.describe().id) return;
     if (this.found.size >= MAX_PEERS && !this.found.has(b.id)) return;
     this.found.set(b.id, {
-      id: b.id.slice(0, 64), name: String(b.name).slice(0, 60), os: String(b.os).slice(0, 20), port: b.port,
-      isHub: b.isHub === true, hubId: typeof b.hubId === 'string' ? b.hubId.slice(0, 64) : null, address, seen: Date.now(),
+      id: b.id.slice(0, 64),
+      name: String(b.name).slice(0, 60),
+      os: String(b.os).slice(0, 20),
+      port: b.port,
+      isHub: b.isHub === true,
+      hubId: typeof b.hubId === 'string' ? b.hubId.slice(0, 64) : null,
+      address,
+      seen: Date.now(),
     });
     // Answer directly: firewalls usually let a reply in where they block a broadcast.
     if (b.reply !== true) this.send(address, port, true);

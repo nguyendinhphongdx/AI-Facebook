@@ -34,8 +34,12 @@ export class Workspace {
   /** Only the throwaway settings are passed on, never the caller's own accounts. */
   run(...args: string[]): Promise<{ ok: boolean; out: string }> {
     return new Promise((resolve) => {
-      const child = execFile(this.program, args, { cwd: this.project, env: this.env, timeout: 25_000, maxBuffer: 8 << 20 },
-        (error, stdout, stderr) => resolve({ ok: !error, out: stdout + stderr }));
+      const child = execFile(
+        this.program,
+        args,
+        { cwd: this.project, env: this.env, timeout: 25_000, maxBuffer: 8 << 20 },
+        (error, stdout, stderr) => resolve({ ok: !error, out: stdout + stderr }),
+      );
       child.stdin?.end();
     });
   }
@@ -50,7 +54,8 @@ export class Workspace {
   }
   async remove(): Promise<void> {
     // Some CLIs leave helpers behind. Nothing else mentions this folder's random name.
-    const signal = (...args: string[]) => new Promise<boolean>((done) => execFile('pkill', [...args, '-f', this.home], (e) => done(!e)));
+    const signal = (...args: string[]) =>
+      new Promise<boolean>((done) => execFile('pkill', [...args, '-f', this.home], (e) => done(!e)));
     await signal();
     for (let i = 0; i < 20 && (await signal('-0')); i++) await sleep(100);
     await signal('-KILL');

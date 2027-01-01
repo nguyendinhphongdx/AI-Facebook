@@ -1,8 +1,8 @@
 import { CheckIcon, LaptopIcon, MessagesSquareIcon, PlusIcon, SparklesIcon, ThumbsUpIcon } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { api, type Message, type Need, type ToolState } from './api.ts';
 import { Compose } from './chat.tsx';
-import { AgentAvatar, ago, MyAvatar, nameOf, Rich, statusOf, TOOL, useAct, type Ctx } from './lib.tsx';
+import { AgentAvatar, ago, type Ctx, MyAvatar, nameOf, Rich, statusOf, TOOL, useAct } from './lib.tsx';
 import { Button } from './ui/button.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog.tsx';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from './ui/empty.tsx';
@@ -13,7 +13,13 @@ function Page({ title, note, action, children }: { title: string; note?: string;
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8">
-        <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-xl font-semibold tracking-tight">{title}</h1>{note && <p className="text-muted-foreground mt-1">{note}</p>}</div>{action}</header>
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+            {note && <p className="text-muted-foreground mt-1">{note}</p>}
+          </div>
+          {action}
+        </header>
         {children}
       </div>
     </div>
@@ -35,12 +41,38 @@ export function Feed({ c }: { c: Ctx }) {
   const n = c.group.needs.length;
   return (
     <Page title="Bảng tin">
-      {n > 0 && <a href="#/can-ban" className="bg-ask-soft border-ask-line flex items-center justify-between gap-3 rounded-lg border px-4 py-3 font-medium hover:underline"><span>{n} việc đang chờ bạn trả lời</span><span>Xem</span></a>}
-      <Compose label="Viết cho cả nhóm" placeholder="Viết cho cả nhóm, gõ @tên để gọi một agent" action="Đăng" note={willCall(c)} send={(text) => api('ui.post', { text })} />
-      {!c.group.feed.length && (
-        <Empty className="border"><EmptyHeader><EmptyMedia variant="icon"><MessagesSquareIcon /></EmptyMedia><EmptyTitle>Chưa có bài nào</EmptyTitle><EmptyDescription>Agent đăng lên đây khi xong việc hoặc có thay đổi mà agent khác cần biết.</EmptyDescription></EmptyHeader></Empty>
+      {n > 0 && (
+        <a
+          href="#/can-ban"
+          className="bg-ask-soft border-ask-line flex items-center justify-between gap-3 rounded-lg border px-4 py-3 font-medium hover:underline"
+        >
+          <span>{n} việc đang chờ bạn trả lời</span>
+          <span>Xem</span>
+        </a>
       )}
-      <div className="flex flex-col divide-y">{c.group.feed.map((f) => <Post key={f.post.id} c={c} post={f.post} comments={f.comments} />)}</div>
+      <Compose
+        label="Viết cho cả nhóm"
+        placeholder="Viết cho cả nhóm, gõ @tên để gọi một agent"
+        action="Đăng"
+        note={willCall(c)}
+        send={(text) => api('ui.post', { text })}
+      />
+      {!c.group.feed.length && (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <MessagesSquareIcon />
+            </EmptyMedia>
+            <EmptyTitle>Chưa có bài nào</EmptyTitle>
+            <EmptyDescription>Agent đăng lên đây khi xong việc hoặc có thay đổi mà agent khác cần biết.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+      <div className="flex flex-col divide-y">
+        {c.group.feed.map((f) => (
+          <Post key={f.post.id} c={c} post={f.post} comments={f.comments} />
+        ))}
+      </div>
     </Page>
   );
 }
@@ -52,8 +84,17 @@ function Said({ c, m, children }: { c: Ctx; m: Message; children?: ReactNode }) 
       {m.from === 'human' ? <MyAvatar /> : <AgentAvatar a={a} />}
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <p className="flex flex-wrap items-baseline gap-x-2 pt-1.5 leading-tight">
-          {a ? <a className="font-semibold hover:underline" href={`#/agent/${a.id}`}>{a.handle}</a> : <span className="font-semibold">{nameOf(c, m.from)}</span>}
-          <span className="text-muted-foreground text-xs">{a && `${TOOL[a.tool]} trên ${c.machine(a.nodeId)}, `}{ago(m.at)}</span>
+          {a ? (
+            <a className="font-semibold hover:underline" href={`#/agent/${a.id}`}>
+              {a.handle}
+            </a>
+          ) : (
+            <span className="font-semibold">{nameOf(c, m.from)}</span>
+          )}
+          <span className="text-muted-foreground text-xs">
+            {a && `${TOOL[a.tool]} trên ${c.machine(a.nodeId)}, `}
+            {ago(m.at)}
+          </span>
         </p>
         <Rich c={c} text={m.text} />
         {children}
@@ -70,15 +111,43 @@ function Post({ c, post, comments }: { c: Ctx; post: Message; comments: Message[
     <article className="flex flex-col gap-4 py-6 first:pt-0">
       <Said c={c} m={post}>
         <div className="-ml-2 flex gap-1">
-          {author && <Button variant="ghost" size="sm" aria-pressed={post.liked} className={post.liked ? '' : 'text-muted-foreground'} disabled={act.busy} onClick={act.on(() => api('ui.like', { id: post.id, on: !post.liked }))}><ThumbsUpIcon className={post.liked ? 'fill-current' : ''} />{post.liked ? 'Đã khen' : 'Khen'}</Button>}
-          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setOpen(!open)} aria-expanded={open}>Trả lời</Button>
+          {author && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-pressed={post.liked}
+              className={post.liked ? '' : 'text-muted-foreground'}
+              disabled={act.busy}
+              onClick={act.on(() => api('ui.like', { id: post.id, on: !post.liked }))}
+            >
+              <ThumbsUpIcon className={post.liked ? 'fill-current' : ''} />
+              {post.liked ? 'Đã khen' : 'Khen'}
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setOpen(!open)} aria-expanded={open}>
+            Trả lời
+          </Button>
         </div>
         {act.error}
       </Said>
       {(comments.length > 0 || open) && (
         <div className="ml-4 flex flex-col gap-4 border-l pl-7">
-          {comments.map((m) => <Said key={m.id} c={c} m={m} />)}
-          {open && <Compose autoFocus label="Trả lời" placeholder={author ? `Trả lời ${author.handle}` : 'Trả lời, gõ @tên để gọi một agent'} action="Gửi" note={(t) => (mentioned(c, t).length ? willCall(c)(t) : author ? `Sẽ gọi ${author.handle}` : willCall(c)(t))} send={async (text) => { await api('ui.comment', { post: post.id, text }); setOpen(false); }} />}
+          {comments.map((m) => (
+            <Said key={m.id} c={c} m={m} />
+          ))}
+          {open && (
+            <Compose
+              autoFocus
+              label="Trả lời"
+              placeholder={author ? `Trả lời ${author.handle}` : 'Trả lời, gõ @tên để gọi một agent'}
+              action="Gửi"
+              note={(t) => (mentioned(c, t).length ? willCall(c)(t) : author ? `Sẽ gọi ${author.handle}` : willCall(c)(t))}
+              send={async (text) => {
+                await api('ui.comment', { post: post.id, text });
+                setOpen(false);
+              }}
+            />
+          )}
         </div>
       )}
     </article>
@@ -87,13 +156,36 @@ function Post({ c, post, comments }: { c: Ctx; post: Message; comments: Message[
 
 // ---- what needs the person ----
 
-const needKey = (n: Need) => (n.kind === 'question' ? n.message.id : n.kind === 'long' ? n.thread : n.kind === 'machine' ? n.node.id : `${n.kind}-${n.account}`);
+const needKey = (n: Need) =>
+  n.kind === 'question'
+    ? n.message.id
+    : n.kind === 'long'
+      ? n.thread
+      : n.kind === 'machine'
+        ? n.node.id
+        : `${n.kind}-${n.account}`;
 
 export function Needs({ c }: { c: Ctx }) {
   return (
     <Page title="Cần bạn" note={c.group.needs.length ? 'Agent đang dừng ở những việc này cho tới khi bạn trả lời.' : undefined}>
-      <div className="flex flex-col gap-3">{c.group.needs.map((n) => <NeedRow key={needKey(n)} c={c} need={n} />)}</div>
-      {!c.group.needs.length && <Empty className="border"><EmptyHeader><EmptyMedia variant="icon"><CheckIcon /></EmptyMedia><EmptyTitle>Không có gì chờ bạn</EmptyTitle><EmptyDescription>Khi agent cần hỏi, xin phép, hoặc có máy mới muốn vào nhóm, việc đó sẽ hiện ở đây.</EmptyDescription></EmptyHeader></Empty>}
+      <div className="flex flex-col gap-3">
+        {c.group.needs.map((n) => (
+          <NeedRow key={needKey(n)} c={c} need={n} />
+        ))}
+      </div>
+      {!c.group.needs.length && (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <CheckIcon />
+            </EmptyMedia>
+            <EmptyTitle>Không có gì chờ bạn</EmptyTitle>
+            <EmptyDescription>
+              Khi agent cần hỏi, xin phép, hoặc có máy mới muốn vào nhóm, việc đó sẽ hiện ở đây.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
     </Page>
   );
 }
@@ -103,47 +195,155 @@ function NeedRow({ c, need }: { c: Ctx; need: Need }) {
   const row = (icon: ReactNode, title: string, body: ReactNode, actions?: ReactNode) => (
     <article className="bg-card border-ask-line flex gap-4 rounded-lg border p-4">
       {icon}
-      <div className="flex min-w-0 flex-1 flex-col gap-3"><div className="flex flex-col gap-1"><h2 className="font-semibold">{title}</h2><div className="text-muted-foreground">{body}</div></div>{actions && <div className="flex flex-wrap gap-2">{actions}</div>}{act.error}</div>
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 className="font-semibold">{title}</h2>
+          <div className="text-muted-foreground">{body}</div>
+        </div>
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        {act.error}
+      </div>
     </article>
   );
   if (need.kind === 'machine') {
     const answer = (action: string) => act.on(() => api('ui.machine', { id: need.node.id, action }));
-    return row(<span className="bg-secondary flex size-8 shrink-0 items-center justify-center rounded-lg"><LaptopIcon className="size-4" /></span>, `Máy "${need.node.name}" muốn vào nhóm`, `${need.node.os}, đã nhập đúng mật khẩu chung. Chỉ cho vào nếu bạn biết máy này.`,
-      <><Button disabled={act.busy} onClick={answer('approve')}>Cho vào</Button><Button variant="outline" disabled={act.busy} onClick={answer('remove')}>Từ chối</Button></>);
+    return row(
+      <span className="bg-secondary flex size-8 shrink-0 items-center justify-center rounded-lg">
+        <LaptopIcon className="size-4" />
+      </span>,
+      `Máy "${need.node.name}" muốn vào nhóm`,
+      `${need.node.os}, đã nhập đúng mật khẩu chung. Chỉ cho vào nếu bạn biết máy này.`,
+      <>
+        <Button disabled={act.busy} onClick={answer('approve')}>
+          Cho vào
+        </Button>
+        <Button variant="outline" disabled={act.busy} onClick={answer('remove')}>
+          Từ chối
+        </Button>
+      </>,
+    );
   }
   if (need.kind === 'long') {
     const [x, y] = need.accounts;
     const answer = (go: boolean) => act.on(() => api('ui.thread', { id: need.thread, go }));
-    return row(<AgentAvatar a={c.who(x!)} />, `${nameOf(c, x!)} và ${nameOf(c, y!)} đã nhắn ${need.turns} tin liên tục`, 'Parley tạm dừng để bạn xem hai bên có đang nói vòng vo không.',
-      <><Button disabled={act.busy} onClick={answer(true)}>Cho nói tiếp</Button><Button variant="outline" disabled={act.busy} onClick={answer(false)}>Dừng lại</Button><Button variant="ghost" asChild><a href={`#/agent/${x}`}>Xem cuộc trò chuyện</a></Button></>);
+    return row(
+      <AgentAvatar a={c.who(x!)} />,
+      `${nameOf(c, x!)} và ${nameOf(c, y!)} đã nhắn ${need.turns} tin liên tục`,
+      'Parley tạm dừng để bạn xem hai bên có đang nói vòng vo không.',
+      <>
+        <Button disabled={act.busy} onClick={answer(true)}>
+          Cho nói tiếp
+        </Button>
+        <Button variant="outline" disabled={act.busy} onClick={answer(false)}>
+          Dừng lại
+        </Button>
+        <Button variant="ghost" asChild>
+          <a href={`#/agent/${x}`}>Xem cuộc trò chuyện</a>
+        </Button>
+      </>,
+    );
   }
   const a = c.who(need.account);
   if (!a) return null;
-  if (need.kind === 'permission') return row(<AgentAvatar a={a} />, `${a.handle} đang xin phép`,
-    <div className="flex flex-col gap-2">{a.asking && <pre className="bg-muted text-foreground max-h-40 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere">{a.asking}</pre>}<p>Trả lời trong cửa sổ {TOOL[a.tool]} trên {c.machine(a.nodeId)}. Parley không trả lời thay bạn được.</p></div>);
+  if (need.kind === 'permission')
+    return row(
+      <AgentAvatar a={a} />,
+      `${a.handle} đang xin phép`,
+      <div className="flex flex-col gap-2">
+        {a.asking && (
+          <pre className="bg-muted text-foreground max-h-40 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere">
+            {a.asking}
+          </pre>
+        )}
+        <p>
+          Trả lời trong cửa sổ {TOOL[a.tool]} trên {c.machine(a.nodeId)}. Parley không trả lời thay bạn được.
+        </p>
+      </div>,
+    );
   if (need.kind === 'unguarded') {
-    return row(<AgentAvatar a={a} />, `Cho ${a.handle} nhận tin từ agent khác?`, 'Cửa sổ này làm mọi việc mà không hỏi bạn, nên tin từ agent khác có thể khiến nó chạy lệnh ngay.',
-      <><Button disabled={act.busy} onClick={act.on(() => api('ui.account', { id: a.id, allowAgents: true }))}>Cho nhận</Button><Button variant="ghost" asChild><a href={`#/agent/${a.id}`}>Xem tin đang chờ</a></Button></>);
+    return row(
+      <AgentAvatar a={a} />,
+      `Cho ${a.handle} nhận tin từ agent khác?`,
+      'Cửa sổ này làm mọi việc mà không hỏi bạn, nên tin từ agent khác có thể khiến nó chạy lệnh ngay.',
+      <>
+        <Button disabled={act.busy} onClick={act.on(() => api('ui.account', { id: a.id, allowAgents: true }))}>
+          Cho nhận
+        </Button>
+        <Button variant="ghost" asChild>
+          <a href={`#/agent/${a.id}`}>Xem tin đang chờ</a>
+        </Button>
+      </>,
+    );
   }
   const answer = (text: string) => api('ui.send', { account: a.id, text });
-  return row(<AgentAvatar a={a} />, `${a.handle} hỏi`, <div className="text-foreground"><Rich c={c} text={need.message.text} /></div>,
-    <>{need.message.options.map((o, i) => <Button key={i} variant={i ? 'outline' : 'default'} disabled={act.busy} className="h-auto min-h-9 text-left whitespace-normal" onClick={act.on(() => answer(o))}>{o}</Button>)}<div className="w-full"><Compose label={`Trả lời ${a.handle}`} placeholder="Trả lời theo ý bạn" action="Gửi" send={answer} /></div></>);
+  return row(
+    <AgentAvatar a={a} />,
+    `${a.handle} hỏi`,
+    <div className="text-foreground">
+      <Rich c={c} text={need.message.text} />
+    </div>,
+    <>
+      {need.message.options.map((o, i) => (
+        <Button
+          key={i}
+          variant={i ? 'outline' : 'default'}
+          disabled={act.busy}
+          className="h-auto min-h-9 text-left whitespace-normal"
+          onClick={act.on(() => answer(o))}
+        >
+          {o}
+        </Button>
+      ))}
+      <div className="w-full">
+        <Compose label={`Trả lời ${a.handle}`} placeholder="Trả lời theo ý bạn" action="Gửi" send={answer} />
+      </div>
+    </>,
+  );
 }
 
 // ---- machines ----
 
 export function Machines({ c }: { c: Ctx }) {
   return (
-    <Page title="Máy" note={`${c.group.nodes.filter((n) => n.online).length} trên ${c.group.nodes.length} máy đang mở Parley`} action={<AddMachine c={c} />}>
+    <Page
+      title="Máy"
+      note={`${c.group.nodes.filter((n) => n.online).length} trên ${c.group.nodes.length} máy đang mở Parley`}
+      action={<AddMachine c={c} />}
+    >
       {c.group.nodes.map((n) => {
         const list = c.group.accounts.filter((a) => a.nodeId === n.id);
-        const notes = [n.os, n.id === c.state.id && 'máy này', n.id === c.state.hub?.id && 'giữ tin nhắn cho cả nhóm', !n.online && `tắt từ ${ago(n.lastSeen)}`].filter(Boolean);
+        const notes = [
+          n.os,
+          n.id === c.state.id && 'máy này',
+          n.id === c.state.hub?.id && 'giữ tin nhắn cho cả nhóm',
+          !n.online && `tắt từ ${ago(n.lastSeen)}`,
+        ].filter(Boolean);
         return (
           <section key={n.id} className="rounded-lg border">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3"><div><h2 className="font-semibold">{n.name}</h2><p className="text-muted-foreground">{notes.join(', ')}</p></div>{n.id !== c.state.hub?.id && <Remove name={n.name} on={() => api('ui.machine', { id: n.id, action: 'remove' })} />}</div>
-            {list.map((a) => <a key={a.id} href={`#/agent/${a.id}`} className="hover:bg-accent flex items-center gap-3 px-4 py-2.5"><AgentAvatar a={a} /><span className="min-w-0 flex-1"><span className="block truncate font-medium">{a.handle}</span><span className="text-muted-foreground block truncate">{a.activity || TOOL[a.tool]}</span></span><span className="text-muted-foreground">{statusOf(a)}</span></a>)}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+              <div>
+                <h2 className="font-semibold">{n.name}</h2>
+                <p className="text-muted-foreground">{notes.join(', ')}</p>
+              </div>
+              {n.id !== c.state.hub?.id && <Remove name={n.name} on={() => api('ui.machine', { id: n.id, action: 'remove' })} />}
+            </div>
+            {list.map((a) => (
+              <a key={a.id} href={`#/agent/${a.id}`} className="hover:bg-accent flex items-center gap-3 px-4 py-2.5">
+                <AgentAvatar a={a} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{a.handle}</span>
+                  <span className="text-muted-foreground block truncate">{a.activity || TOOL[a.tool]}</span>
+                </span>
+                <span className="text-muted-foreground">{statusOf(a)}</span>
+              </a>
+            ))}
             {!list.length && <p className="text-muted-foreground px-4 py-4">Chưa có agent nào mở trên máy này.</p>}
-            {n.id === c.state.id && <><Tools lonely={!list.some((a) => a.status !== 'offline')} /><Startup /></>}
+            {n.id === c.state.id && (
+              <>
+                <Tools lonely={!list.some((a) => a.status !== 'offline')} />
+                <Startup />
+              </>
+            )}
           </section>
         );
       })}
@@ -163,11 +363,32 @@ function Tools({ lonely }: { lonely: boolean }) {
     <div className="bg-muted/50 flex flex-col gap-3 border-t px-4 py-3">
       {!found.length && <p className="text-muted-foreground">Không thấy Claude Code hay Codex được cài trên máy này.</p>}
       {found.map((t) => (
-        <div key={t.tool} className="flex min-h-8 items-center justify-between gap-3"><span>{t.name}</span>
-          {t.connected ? <span className="text-muted-foreground flex items-center gap-1.5"><CheckIcon className="size-4" />Đã nối với Parley</span> : <Button size="sm" disabled={act.busy} onClick={act.on(async () => { await api('setup.tool', { tool: t.tool, on: true }); await load(); })}>Nối với Parley</Button>}
+        <div key={t.tool} className="flex min-h-8 items-center justify-between gap-3">
+          <span>{t.name}</span>
+          {t.connected ? (
+            <span className="text-muted-foreground flex items-center gap-1.5">
+              <CheckIcon className="size-4" />
+              Đã nối với Parley
+            </span>
+          ) : (
+            <Button
+              size="sm"
+              disabled={act.busy}
+              onClick={act.on(async () => {
+                await api('setup.tool', { tool: t.tool, on: true });
+                await load();
+              })}
+            >
+              Nối với Parley
+            </Button>
+          )}
         </div>
       ))}
-      {lonely && found.some((t) => t.connected) && <p className="text-muted-foreground">Chưa thấy agent? Cửa sổ mở từ trước cần đóng rồi mở lại. Codex hiện sau câu đầu tiên bạn nói với nó.</p>}
+      {lonely && found.some((t) => t.connected) && (
+        <p className="text-muted-foreground">
+          Chưa thấy agent? Cửa sổ mở từ trước cần đóng rồi mở lại. Codex hiện sau câu đầu tiên bạn nói với nó.
+        </p>
+      )}
       {act.error}
     </div>
   );
@@ -184,25 +405,56 @@ function Startup() {
   const act = useAct();
   const load = async () => setSystem(await api<SystemState>('system'));
   useEffect(() => void load().catch(() => {}), []);
-  if (off) return <p className="border-t px-4 py-3" role="status">Đã tắt Parley trên máy này. Chạy lại lệnh cài đặt để mở.</p>;
+  if (off)
+    return (
+      <p className="border-t px-4 py-3" role="status">
+        Đã tắt Parley trên máy này. Chạy lại lệnh cài đặt để mở.
+      </p>
+    );
   if (!system) return null;
-  const change = (on: boolean) => act.on(async () => {
-    await api('system.autostart', { on });
-    setSystem({ ...system, autostart: on });
-    // Moving out of the terminal restarts Parley, which takes a moment.
-    if (on && !system.background) {
-      for (let i = 0; i < 40; i++) {
-        await new Promise((r) => setTimeout(r, 500));
-        const now = await api<SystemState>('system').catch(() => null);
-        if (now?.background) return setSystem(now);
+  const change = (on: boolean) =>
+    act.on(async () => {
+      await api('system.autostart', { on });
+      setSystem({ ...system, autostart: on });
+      // Moving out of the terminal restarts Parley, which takes a moment.
+      if (on && !system.background) {
+        for (let i = 0; i < 40; i++) {
+          await new Promise((r) => setTimeout(r, 500));
+          const now = await api<SystemState>('system').catch(() => null);
+          if (now?.background) return setSystem(now);
+        }
+        throw new Error('Parley chưa chạy ngầm được. Chạy lại lệnh cài đặt trong terminal để xem lỗi.');
       }
-      throw new Error('Parley chưa chạy ngầm được. Chạy lại lệnh cài đặt trong terminal để xem lỗi.');
-    }
-  });
+    });
   return (
     <div className="bg-muted/50 flex flex-col gap-3 rounded-b-lg border-t px-4 py-3">
-      <label className="flex items-start justify-between gap-4"><span>Tự chạy khi bật máy<span className="text-muted-foreground block">{act.busy ? 'Đang chuyển sang chạy ngầm…' : system.background ? 'Đang chạy ngầm, không cần cửa sổ terminal.' : 'Đang chạy trong cửa sổ terminal, đóng cửa sổ đó là Parley tắt.'}</span></span><Switch checked={system.autostart} disabled={act.busy} onCheckedChange={(on) => void change(on)()} /></label>
-      {system.background && <Button variant="outline" size="sm" className="self-start" disabled={act.busy} onClick={act.on(async () => { await api('system.quit'); setOff(true); })}>Tắt Parley trên máy này</Button>}
+      <label className="flex items-start justify-between gap-4">
+        <span>
+          Tự chạy khi bật máy
+          <span className="text-muted-foreground block">
+            {act.busy
+              ? 'Đang chuyển sang chạy ngầm…'
+              : system.background
+                ? 'Đang chạy ngầm, không cần cửa sổ terminal.'
+                : 'Đang chạy trong cửa sổ terminal, đóng cửa sổ đó là Parley tắt.'}
+          </span>
+        </span>
+        <Switch checked={system.autostart} disabled={act.busy} onCheckedChange={(on) => void change(on)()} />
+      </label>
+      {system.background && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          disabled={act.busy}
+          onClick={act.on(async () => {
+            await api('system.quit');
+            setOff(true);
+          })}
+        >
+          Tắt Parley trên máy này
+        </Button>
+      )}
       {act.error}
     </div>
   );
@@ -216,16 +468,56 @@ function AddMachine({ c }: { c: Ctx }) {
   const act = useAct();
   return (
     <Dialog>
-      <DialogTrigger asChild><Button><PlusIcon />Thêm máy</Button></DialogTrigger>
+      <DialogTrigger asChild>
+        <Button>
+          <PlusIcon />
+          Thêm máy
+        </Button>
+      </DialogTrigger>
       <DialogContent>
-        <DialogHeader><DialogTitle>Thêm máy vào nhóm</DialogTitle><DialogDescription>Mở terminal trên máy kia, chạy lệnh dưới đây và dùng cùng mật khẩu chung. Máy đó sẽ hiện ở mục Cần bạn.</DialogDescription></DialogHeader>
+        <DialogHeader>
+          <DialogTitle>Thêm máy vào nhóm</DialogTitle>
+          <DialogDescription>
+            Mở terminal trên máy kia, chạy lệnh dưới đây và dùng cùng mật khẩu chung. Máy đó sẽ hiện ở mục Cần bạn.
+          </DialogDescription>
+        </DialogHeader>
         <pre className="bg-muted min-w-0 rounded-md p-3 font-mono text-xs whitespace-pre-wrap wrap-anywhere">{COMMAND}</pre>
-        {c.state.isHub && c.state.addresses.length > 0 && <p>Nếu máy kia không tự tìm thấy, nhập IP của máy này: <strong className="font-semibold">{c.state.addresses.join(' hoặc ')}</strong></p>}
+        {c.state.isHub && c.state.addresses.length > 0 && (
+          <p>
+            Nếu máy kia không tự tìm thấy, nhập IP của máy này:{' '}
+            <strong className="font-semibold">{c.state.addresses.join(' hoặc ')}</strong>
+          </p>
+        )}
         {c.state.isHub && (
-          <form className="flex flex-col gap-2 border-t pt-4" onSubmit={act.on(async () => { await api('setup.peer', { address }); setSaid(`Đang gọi ${address}. Nhớ mở Parley trên máy đó.`); setAddress(''); })}>
-            <label htmlFor="peer" className="font-medium">Vẫn không được? Gọi máy kia từ đây</label>
-            <div className="flex gap-2"><Input id="peer" value={address} placeholder="IP của máy kia, ví dụ 192.168.1.20" required onChange={(e) => setAddress(e.target.value)} /><Button variant="outline" disabled={act.busy}>Gọi</Button></div>
-            {said && <p role="status" className="text-muted-foreground">{said}</p>}{act.error}
+          <form
+            className="flex flex-col gap-2 border-t pt-4"
+            onSubmit={act.on(async () => {
+              await api('setup.peer', { address });
+              setSaid(`Đang gọi ${address}. Nhớ mở Parley trên máy đó.`);
+              setAddress('');
+            })}
+          >
+            <label htmlFor="peer" className="font-medium">
+              Vẫn không được? Gọi máy kia từ đây
+            </label>
+            <div className="flex gap-2">
+              <Input
+                id="peer"
+                value={address}
+                placeholder="IP của máy kia, ví dụ 192.168.1.20"
+                required
+                onChange={(e) => setAddress(e.target.value)}
+              />
+              <Button variant="outline" disabled={act.busy}>
+                Gọi
+              </Button>
+            </div>
+            {said && (
+              <p role="status" className="text-muted-foreground">
+                {said}
+              </p>
+            )}
+            {act.error}
           </form>
         )}
       </DialogContent>
@@ -236,14 +528,46 @@ function AddMachine({ c }: { c: Ctx }) {
 function Remove({ name, on }: { name: string; on: () => Promise<unknown> }) {
   const [sure, setSure] = useState(false);
   const act = useAct();
-  if (!sure) return <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setSure(true)}>Gỡ khỏi nhóm</Button>;
-  return <span className="flex items-center gap-2">Gỡ {name}?<Button variant="destructive" size="sm" disabled={act.busy} onClick={act.on(on)}>Gỡ</Button><Button variant="ghost" size="sm" onClick={() => setSure(false)}>Giữ lại</Button>{act.error}</span>;
+  if (!sure)
+    return (
+      <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setSure(true)}>
+        Gỡ khỏi nhóm
+      </Button>
+    );
+  return (
+    <span className="flex items-center gap-2">
+      Gỡ {name}?
+      <Button variant="destructive" size="sm" disabled={act.busy} onClick={act.on(on)}>
+        Gỡ
+      </Button>
+      <Button variant="ghost" size="sm" onClick={() => setSure(false)}>
+        Giữ lại
+      </Button>
+      {act.error}
+    </span>
+  );
 }
 
 export function Nobody() {
   return (
     <div className="flex h-full items-center justify-center p-6">
-      <Empty><EmptyHeader><EmptyMedia variant="icon"><SparklesIcon /></EmptyMedia><EmptyTitle>Chưa có agent nào</EmptyTitle><EmptyDescription>Mở Claude Code hoặc Codex trong một dự án, vài giây sau nó sẽ hiện ở đây. Cửa sổ mở từ trước cần đóng rồi mở lại. Codex hiện sau câu đầu tiên bạn nói với nó.</EmptyDescription></EmptyHeader><EmptyContent><Button variant="outline" asChild><a href="#/may">Xem các máy</a></Button></EmptyContent></Empty>
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <SparklesIcon />
+          </EmptyMedia>
+          <EmptyTitle>Chưa có agent nào</EmptyTitle>
+          <EmptyDescription>
+            Mở Claude Code hoặc Codex trong một dự án, vài giây sau nó sẽ hiện ở đây. Cửa sổ mở từ trước cần đóng rồi mở lại.
+            Codex hiện sau câu đầu tiên bạn nói với nó.
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button variant="outline" asChild>
+            <a href="#/may">Xem các máy</a>
+          </Button>
+        </EmptyContent>
+      </Empty>
     </div>
   );
 }

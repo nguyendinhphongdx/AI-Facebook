@@ -33,17 +33,22 @@ async function main(): Promise<void> {
   const { values: v, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      port: { type: 'string', default: '8790' }, 'no-open': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
+      port: { type: 'string', default: '8790' },
+      'no-open': { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
       background: { type: 'boolean' },
     },
   });
-  const command = v.help ? 'help' : positionals[0] ?? 'start';
+  const command = v.help ? 'help' : (positionals[0] ?? 'start');
   if (!['start', 'stop', 'disconnect'].includes(command)) {
     console.log(HELP);
     if (command !== 'help') process.exitCode = 1;
     return;
   }
-  const [{ defaultHome, writePrivate }, { Autostart, homeOfCopy, restorePath }] = await Promise.all([import('./node/config.ts'), import('./node/autostart.ts')]);
+  const [{ defaultHome, writePrivate }, { Autostart, homeOfCopy, restorePath }] = await Promise.all([
+    import('./node/config.ts'),
+    import('./node/autostart.ts'),
+  ]);
   const home = (v.background && homeOfCopy()) || defaultHome();
   const local = join(home, 'local.json');
   const autostart = new Autostart(home);
@@ -90,7 +95,9 @@ async function main(): Promise<void> {
     launch(autostart.command, port);
     const started = await until(() => findRunning(local), 15_000);
     if (!started) throw new Error(`Parley không khởi động được. Xem ${join(home, 'parley.log')}`);
-    console.log(`Parley đang chạy ngầm và tự chạy khi bật máy. Bạn đóng cửa sổ này được.\n\n  ${started.url}\n\nĐường dẫn trên chỉ mở được trên máy này. Đừng gửi cho ai.`);
+    console.log(
+      `Parley đang chạy ngầm và tự chạy khi bật máy. Bạn đóng cửa sổ này được.\n\n  ${started.url}\n\nĐường dẫn trên chỉ mở được trên máy này. Đừng gửi cho ai.`,
+    );
     if (!v['no-open']) openBrowser(started.url);
     return;
   }
@@ -115,7 +122,10 @@ async function main(): Promise<void> {
       console.log('Parley chuyển sang chạy ngầm. Bạn đóng cửa sổ này được.');
     },
   });
-  const listen = () => new Promise<void>((ok, fail) => server.once('error', fail).listen(port, '127.0.0.1', () => (server.off('error', fail), ok())));
+  const listen = () =>
+    new Promise<void>((ok, fail) =>
+      server.once('error', fail).listen(port, '127.0.0.1', () => (server.off('error', fail), ok())),
+    );
   for (let tries = v.background ? 40 : 0; ; tries--) {
     try {
       await listen();
@@ -132,12 +142,16 @@ async function main(): Promise<void> {
   if (v.background) return console.log('Parley đang chạy ngầm.');
 
   const url = `http://127.0.0.1:${port}/?key=${daemon.config.token}`;
-  console.log(`Parley đang chạy. Giữ cửa sổ này mở, Ctrl+C để tắt.\n\n  ${url}\n\nĐường dẫn trên chỉ mở được trên máy này. Đừng gửi cho ai.`);
+  console.log(
+    `Parley đang chạy. Giữ cửa sổ này mở, Ctrl+C để tắt.\n\n  ${url}\n\nĐường dẫn trên chỉ mở được trên máy này. Đừng gửi cho ai.`,
+  );
   if (!v['no-open']) openBrowser(url);
 }
 
 function launch([file, ...args]: string[], port: number): void {
-  spawn(file!, [...args, '--port', String(port)], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', (e) => console.error(e)).unref();
+  spawn(file!, [...args, '--port', String(port)], { detached: true, stdio: 'ignore', windowsHide: true })
+    .on('error', (e) => console.error(e))
+    .unref();
 }
 
 function logTo(file: string): void {
@@ -148,7 +162,11 @@ function logTo(file: string): void {
   }
   const write = (...parts: unknown[]) => {
     try {
-      appendFileSync(file, `${new Date().toISOString()} ${parts.map((p) => (p instanceof Error ? p.stack : String(p))).join(' ')}\n`, { mode: 0o600 });
+      appendFileSync(
+        file,
+        `${new Date().toISOString()} ${parts.map((p) => (p instanceof Error ? p.stack : String(p))).join(' ')}\n`,
+        { mode: 0o600 },
+      );
     } catch {
       // A full disk must not stop Parley.
     }
@@ -168,20 +186,31 @@ async function until<T>(fn: () => Promise<T | null>, ms: number): Promise<T | nu
 async function findRunning(file: string): Promise<Running | null> {
   try {
     const { port, token } = JSON.parse(readFileSync(file, 'utf8'));
-    const call = (method: string) => fetch(`http://127.0.0.1:${port}/api/${method}`, {
-      method: 'POST', body: '{}', headers: { Cookie: `parley=${token}` }, signal: AbortSignal.timeout(2000),
-    });
+    const call = (method: string) =>
+      fetch(`http://127.0.0.1:${port}/api/${method}`, {
+        method: 'POST',
+        body: '{}',
+        headers: { Cookie: `parley=${token}` },
+        signal: AbortSignal.timeout(2000),
+      });
     const res = await call('system');
     if (res.status === 401 || res.status === 403) return null;
     const build = res.ok ? ((await res.json()) as any).result.build : null;
     return {
-      url: `http://127.0.0.1:${port}/?key=${token}`, build,
+      url: `http://127.0.0.1:${port}/?key=${token}`,
+      build,
       quit: async () => {
         if (!build) throw new Error('Đang có bản Parley cũ chạy ở cửa sổ terminal khác. Hãy tắt nó bằng Ctrl+C rồi chạy lại.');
         await call('system.quit');
         for (let i = 0; i < 40; i++) {
           await wait(200);
-          if (!(await call('system').then(() => true, () => false))) return;
+          if (
+            !(await call('system').then(
+              () => true,
+              () => false,
+            ))
+          )
+            return;
         }
         throw new Error('Bản Parley đang chạy không chịu tắt.');
       },
@@ -193,7 +222,8 @@ async function findRunning(file: string): Promise<Running | null> {
 }
 
 main().catch((e: any) => {
-  const used = e?.code === 'EADDRINUSE' ? `Cổng ${e.port} đang được chương trình khác dùng. Tắt nó, hoặc thử "parley --port 8795".` : null;
+  const used =
+    e?.code === 'EADDRINUSE' ? `Cổng ${e.port} đang được chương trình khác dùng. Tắt nó, hoặc thử "parley --port 8795".` : null;
   console.error(`Lỗi: ${used ?? e?.message ?? e}`);
   process.exit(1);
 });

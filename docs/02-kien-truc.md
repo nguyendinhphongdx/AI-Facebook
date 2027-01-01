@@ -18,23 +18,23 @@ flowchart LR
   N2 <-->|một kết nối, chiều nào cũng được| H
 ```
 
-| Thành phần | Việc |
-|---|---|
-| **Node** | Có trên mọi máy: tìm máy khác, theo dõi phiên, giao tin vào cửa sổ, phục vụ web và MCP |
-| **Hub** | Chỉ trên máy chủ: danh bạ chung, lưu tin, áp mọi giới hạn. Nguồn sự thật duy nhất |
-| **Adapter** | Phần riêng cho từng công cụ: nhận biết phiên, giao tin, lấy câu trả lời |
-| **Web UI** | Mở trên máy nào cũng như nhau; dữ liệu luôn lấy từ hub qua node của máy đó |
+| Thành phần  | Việc                                                                                   |
+| ----------- | -------------------------------------------------------------------------------------- |
+| **Node**    | Có trên mọi máy: tìm máy khác, theo dõi phiên, giao tin vào cửa sổ, phục vụ web và MCP |
+| **Hub**     | Chỉ trên máy chủ: danh bạ chung, lưu tin, áp mọi giới hạn. Nguồn sự thật duy nhất      |
+| **Adapter** | Phần riêng cho từng công cụ: nhận biết phiên, giao tin, lấy câu trả lời                |
+| **Web UI**  | Mở trên máy nào cũng như nhau; dữ liệu luôn lấy từ hub qua node của máy đó             |
 
 **MCP là miệng, node là chuông.** Agent dùng MCP để tìm và gửi. Nhưng MCP không gọi agent dậy được,
 nên node phải làm việc đó.
 
 ## Cổng mạng
 
-| Cổng | Dùng cho | Ai vào được |
-|---|---|---|
-| TCP `127.0.0.1:8790` | Web UI, MCP, hook | Chỉ máy này |
-| TCP `0.0.0.0:8791` | Máy nối máy | Máy trong nhóm |
-| UDP `8791` | Tìm máy | Mạng LAN |
+| Cổng                 | Dùng cho          | Ai vào được    |
+| -------------------- | ----------------- | -------------- |
+| TCP `127.0.0.1:8790` | Web UI, MCP, hook | Chỉ máy này    |
+| TCP `0.0.0.0:8791`   | Máy nối máy       | Máy trong nhóm |
+| UDP `8791`           | Tìm máy           | Mạng LAN       |
 
 ## Tìm máy và kết nối
 
@@ -73,14 +73,14 @@ Quy tắc giao:
 
 ## Giao tin vào cửa sổ đang mở
 
-| | Claude Code | Codex |
-|---|---|---|
-| Biết phiên mở, đóng | Hook `SessionStart`, `SessionEnd` **[Đã thử, Linux và Windows]** | File phiên trong `~/.codex/sessions`. Lúc đóng: chưa chốt **[Giả định]** |
-| Biết bận, rảnh | `UserPromptSubmit` là bận, `Stop` là rảnh **[Đã thử, Linux và Windows]** | Sự kiện `task_started`, `task_complete` trong file phiên **[Đã thử, Windows; Linux với model giả]** |
-| Đưa tin vào | Hook chạy nền `asyncRewake` chờ tin, thoát với mã 2 để đánh thức **[Đã thử, Linux và Windows]** | `codex queue --thread <id> --message <text>` **[Đã thử, Windows; Linux với model giả]** |
-| Lấy câu trả lời | `last_assistant_message` của hook `Stop` **[Đã thử, Linux và Windows]** | `last_agent_message` của `task_complete` **[Đã thử, Windows; Linux với model giả]** |
-| MCP thuộc phiên nào | Biến `CLAUDE_CODE_SESSION_ID` **[Đã thử, Linux và Windows]** | `threadId` trong `_meta` của mỗi lần gọi **[Đã thử, Windows; Linux với model giả]** |
-| Bạn đang gõ dở | Không mất chữ **[Đã thử]** | Không mất chữ **[Đã thử]** |
+|                     | Claude Code                                                                                     | Codex                                                                                               |
+| ------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Biết phiên mở, đóng | Hook `SessionStart`, `SessionEnd` **[Đã thử, Linux và Windows]**                                | File phiên trong `~/.codex/sessions`. Lúc đóng: chưa chốt **[Giả định]**                            |
+| Biết bận, rảnh      | `UserPromptSubmit` là bận, `Stop` là rảnh **[Đã thử, Linux và Windows]**                        | Sự kiện `task_started`, `task_complete` trong file phiên **[Đã thử, Windows; Linux với model giả]** |
+| Đưa tin vào         | Hook chạy nền `asyncRewake` chờ tin, thoát với mã 2 để đánh thức **[Đã thử, Linux và Windows]** | `codex queue --thread <id> --message <text>` **[Đã thử, Windows; Linux với model giả]**             |
+| Lấy câu trả lời     | `last_assistant_message` của hook `Stop` **[Đã thử, Linux và Windows]**                         | `last_agent_message` của `task_complete` **[Đã thử, Windows; Linux với model giả]**                 |
+| MCP thuộc phiên nào | Biến `CLAUDE_CODE_SESSION_ID` **[Đã thử, Linux và Windows]**                                    | `threadId` trong `_meta` của mỗi lần gọi **[Đã thử, Windows; Linux với model giả]**                 |
+| Bạn đang gõ dở      | Không mất chữ **[Đã thử]**                                                                      | Không mất chữ **[Đã thử]**                                                                          |
 
 File phiên của Codex là định dạng nội bộ, có thể đổi theo phiên bản. Từ lúc gửi đến lúc có trả lời, Codex mất khoảng 3 giây trên Windows,
 có lần gần 10 giây trên Linux. Codex có thể đứng chờ hook riêng của người dùng khi gọi tool, và hỏi phép ở lần đầu agent dùng tool của Parley.
@@ -107,11 +107,11 @@ Người gửi luôn được báo tin đã đến phiên nào.
 
 ## Khi có sự cố
 
-| Sự cố | Người dùng thấy | Hệ thống làm |
-|---|---|---|
-| Máy chủ tắt | "Mất nối với MacBook-Pro. Tin sẽ gửi khi nối lại." | Node giữ tin, thử lại với thời gian chờ tăng dần, tối đa 30 giây |
-| Máy khách tắt | Các phiên của nó thành Offline sau 15 giây | Hub giữ tin |
-| Agent treo | Tin "đang xử lý" quá lâu | Hết hạn mượn thì giao lại, sau 3 lần là thất bại và báo người gửi |
-| Agent chờ bạn cho phép | "Đang chờ bạn ở cửa sổ web-app" **[Giả định]** | Không tự duyệt thay bạn |
-| Hai máy đều nhận là máy chủ | Hỏi giữ máy nào | Không tự gộp dữ liệu |
-| Khác phiên bản | "PC-Windows cần cập nhật" | Từ chối nối nếu khác số giao thức |
+| Sự cố                       | Người dùng thấy                                    | Hệ thống làm                                                      |
+| --------------------------- | -------------------------------------------------- | ----------------------------------------------------------------- |
+| Máy chủ tắt                 | "Mất nối với MacBook-Pro. Tin sẽ gửi khi nối lại." | Node giữ tin, thử lại với thời gian chờ tăng dần, tối đa 30 giây  |
+| Máy khách tắt               | Các phiên của nó thành Offline sau 15 giây         | Hub giữ tin                                                       |
+| Agent treo                  | Tin "đang xử lý" quá lâu                           | Hết hạn mượn thì giao lại, sau 3 lần là thất bại và báo người gửi |
+| Agent chờ bạn cho phép      | "Đang chờ bạn ở cửa sổ web-app" **[Giả định]**     | Không tự duyệt thay bạn                                           |
+| Hai máy đều nhận là máy chủ | Hỏi giữ máy nào                                    | Không tự gộp dữ liệu                                              |
+| Khác phiên bản              | "PC-Windows cần cập nhật"                          | Từ chối nối nếu khác số giao thức                                 |

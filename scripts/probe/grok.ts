@@ -1,11 +1,11 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { createInterface } from 'node:readline';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import type { FakeModel } from './fake-model.ts';
 import { until } from './terminal.ts';
-import { Workspace, type Check } from './workspace.ts';
+import { type Check, Workspace } from './workspace.ts';
 
 const READ_ONLY = ['--tools', 'read_file,grep,list_dir'];
 
@@ -13,7 +13,9 @@ export async function probeGrok(program: string, model: FakeModel): Promise<Chec
   const w = new Workspace(program, {});
   w.env.GROK_HOME = w.config;
   const writer = fileURLToPath(new URL('writer-mcp.cjs', import.meta.url));
-  writeFileSync(join(w.config, 'config.toml'), `
+  writeFileSync(
+    join(w.config, 'config.toml'),
+    `
 [cli]
 auto_update = false
 use_leader = true
@@ -28,7 +30,8 @@ context_window = 128000
 [mcp_servers.probe]
 command = ${JSON.stringify(process.execPath)}
 args = ${JSON.stringify([writer, join(w.project, 'by-mcp')])}
-`);
+`,
+  );
   try {
     return [...(await headless(w)), ...(await control(w))];
   } finally {
@@ -39,11 +42,20 @@ args = ${JSON.stringify([writer, join(w.project, 'by-mcp')])}
 
 async function headless(w: Workspace): Promise<Check[]> {
   const shell = (...args: string[]) => w.writes('by-shell', '-p', 'RUN: touch by-shell', '--output-format', 'json', ...args);
-  const mcp = (...args: string[]) => w.writes('by-mcp', '-p', 'CALL: write_it', '--output-format', 'json', '--always-approve', ...args);
+  const mcp = (...args: string[]) =>
+    w.writes('by-mcp', '-p', 'CALL: write_it', '--output-format', 'json', '--always-approve', ...args);
   const answer = await w.run('-p', 'SAY: hello', '--output-format', 'json', ...READ_ONLY);
   return [
-    { name: 'Chạy ngầm trả lời được', ok: answer.out.includes('ANSWER(hello)'), detail: 'có giá USD khi máy chủ của model báo đủ' },
-    { name: 'Ghi nhận: --permission-mode plan khi chạy ngầm', ok: true, detail: (await shell('--permission-mode', 'plan')) ? 'VẪN ghi được file, không dùng làm chỉ đọc' : 'không ghi được file' },
+    {
+      name: 'Chạy ngầm trả lời được',
+      ok: answer.out.includes('ANSWER(hello)'),
+      detail: 'có giá USD khi máy chủ của model báo đủ',
+    },
+    {
+      name: 'Ghi nhận: --permission-mode plan khi chạy ngầm',
+      ok: true,
+      detail: (await shell('--permission-mode', 'plan')) ? 'VẪN ghi được file, không dùng làm chỉ đọc' : 'không ghi được file',
+    },
     { name: 'Chỉ đọc bằng --tools: không ghi được file', ok: !(await shell(...READ_ONLY, '--always-approve')) },
     { name: 'Đối chứng: --tools không chặn được MCP tool', ok: await mcp(...READ_ONLY) },
     { name: 'Thêm --deny MCPTool(*) thì chặn được', ok: !(await mcp(...READ_ONLY, '--deny', 'MCPTool(*)')) },
@@ -57,7 +69,11 @@ class Control {
   private next = 1;
 
   constructor(w: Workspace) {
-    this.child = spawn(w.program, ['agent', '--leader', 'stdio'], { cwd: w.project, env: w.env, stdio: ['pipe', 'pipe', 'ignore'] });
+    this.child = spawn(w.program, ['agent', '--leader', 'stdio'], {
+      cwd: w.project,
+      env: w.env,
+      stdio: ['pipe', 'pipe', 'ignore'],
+    });
     createInterface({ input: this.child.stdout! }).on('line', (line) => {
       try {
         this.received.push(JSON.parse(line));

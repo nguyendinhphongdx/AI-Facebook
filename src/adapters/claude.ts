@@ -2,7 +2,7 @@ import { statSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import type { Session } from '../hub/store.ts';
 import { PublicError } from '../protocol/rpc.ts';
-import { buildPrompt, marker, summary, withoutQuote, type Delivery } from './prompt.ts';
+import { buildPrompt, type Delivery, marker, summary, withoutQuote } from './prompt.ts';
 
 const HOLD_MS = 4 * 60_000;
 const GONE_MS = 3000;

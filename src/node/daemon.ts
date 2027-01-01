@@ -6,9 +6,9 @@ import type { Delivery } from '../adapters/prompt.ts';
 import { Hub } from '../hub/hub.ts';
 import { Store } from '../hub/store.ts';
 import { ipv4, osName } from '../platform.ts';
-import { linkPair, PublicError, Rpc, type Link } from '../protocol/rpc.ts';
+import { type Link, linkPair, PublicError, Rpc } from '../protocol/rpc.ts';
 import { dial, groupKey, listen, PAIR } from '../protocol/secure.ts';
-import { loadConfig, saveConfig, type Config } from './config.ts';
+import { type Config, loadConfig, saveConfig } from './config.ts';
 import { Discovery } from './discovery.ts';
 
 export const PROTOCOL = 2;
@@ -80,7 +80,10 @@ export class Daemon {
     if (this.options.watchCodex !== false) this.codex.start();
     if (this.config.groupKey) await this.network();
     if (this.isHub) this.startHub();
-    this.timers.push(setInterval(() => this.tick(), 3000), setInterval(() => this.sync(), 30_000));
+    this.timers.push(
+      setInterval(() => this.tick(), 3000),
+      setInterval(() => this.sync(), 30_000),
+    );
     this.tick();
   }
 
@@ -123,9 +126,12 @@ export class Daemon {
     } else {
       const peer = this.discovery?.peers().find((p) => p.id === choice.id);
       const address = choice.address?.trim();
-      if (address && !/^[\w.-]+(:\d{1,5})?$/.test(address)) throw new PublicError('address', 'Địa chỉ không hợp lệ, ví dụ 192.168.1.10');
+      if (address && !/^[\w.-]+(:\d{1,5})?$/.test(address))
+        throw new PublicError('address', 'Địa chỉ không hợp lệ, ví dụ 192.168.1.10');
       if (!peer && !address) throw new PublicError('machine', 'Không còn thấy máy này. Hãy mở Parley trên máy đó.');
-      this.config.hub = peer ? { id: peer.id, name: peer.name, address: `${peer.address}:${peer.port}` } : { id: '', name: address!, address: address! };
+      this.config.hub = peer
+        ? { id: peer.id, name: peer.name, address: `${peer.address}:${peer.port}` }
+        : { id: '', name: address!, address: address! };
       this.join = 'searching';
     }
     this.save();
@@ -144,15 +150,26 @@ export class Daemon {
 
   status() {
     return {
-      id: this.config.id, name: this.config.name, os: osName(), addresses: ipv4().map((i) => i.address),
-      hasPassword: !!this.config.groupKey, hub: this.config.hub, isHub: this.isHub, join: this.join, port: this.peerPort,
+      id: this.config.id,
+      name: this.config.name,
+      os: osName(),
+      addresses: ipv4().map((i) => i.address),
+      hasPassword: !!this.config.groupKey,
+      hub: this.config.hub,
+      isHub: this.isHub,
+      join: this.join,
+      port: this.peerPort,
       peers: (this.discovery?.peers() ?? []).map(({ id, name, os, isHub, address }) => ({ id, name, os, isHub, address })),
     };
   }
 
   /** Ask the hub, for the page and for agents. */
   async ask(method: string, params: unknown): Promise<any> {
-    if (!this.up) throw new PublicError('offline', `Mất nối với ${this.config.hub?.name ?? 'máy giữ tin nhắn'}. Kiểm tra Parley đang mở trên máy đó.`);
+    if (!this.up)
+      throw new PublicError(
+        'offline',
+        `Mất nối với ${this.config.hub?.name ?? 'máy giữ tin nhắn'}. Kiểm tra Parley đang mở trên máy đó.`,
+      );
     return this.up.call(method, params, 60_000);
   }
 
@@ -164,11 +181,21 @@ export class Daemon {
 
   private async network(): Promise<void> {
     if (!this.listener) {
-      this.listener = await listen(this.options.peerPort ?? PEER_PORT, '0.0.0.0', (identity) => this.keyFor(identity), (link, identity) => void this.greet(link, identity));
+      this.listener = await listen(
+        this.options.peerPort ?? PEER_PORT,
+        '0.0.0.0',
+        (identity) => this.keyFor(identity),
+        (link, identity) => void this.greet(link, identity),
+      );
     }
     if (!this.discovery && this.options.udpPort !== null) {
       this.discovery = new Discovery(this.options.udpPort ?? PEER_PORT, () => ({
-        id: this.config.id, name: this.config.name, os: osName(), port: this.peerPort, isHub: this.isHub, hubId: this.config.hub?.id || null,
+        id: this.config.id,
+        name: this.config.name,
+        os: osName(),
+        port: this.peerPort,
+        isHub: this.isHub,
+        hubId: this.config.hub?.id || null,
       }));
       await this.discovery.start();
     }
@@ -190,7 +217,10 @@ export class Daemon {
       if (!rpc) return;
       this.asking.delete(id);
       // Closing right away could cut the message off.
-      void rpc.call('joined', { key: key?.toString('hex') ?? null }, 5000).catch(() => {}).finally(() => rpc.close());
+      void rpc
+        .call('joined', { key: key?.toString('hex') ?? null }, 5000)
+        .catch(() => {})
+        .finally(() => rpc.close());
     };
     const [mine, hubs] = linkPair();
     const local = new Rpc(hubs, (m, p) => this.hub!.handle(this.config.id, m, p));
@@ -212,13 +242,19 @@ export class Daemon {
         if (p.hubId !== this.config.id || this.hub.isConnected(p.id) || this.asking.has(p.id)) continue;
         this.reach(`${p.address}:${p.port}`, known.get(p.id)?.approved ? [p.id, PAIR] : [PAIR]);
       }
-      const waiting = [...known.values()].filter((n) => n.approved && n.id !== this.config.id && !this.hub!.isConnected(n.id)).map((n) => n.id);
+      const waiting = [...known.values()]
+        .filter((n) => n.approved && n.id !== this.config.id && !this.hub!.isConnected(n.id))
+        .map((n) => n.id);
       for (const address of this.config.peers) this.reach(address, [...waiting, PAIR]);
       return;
     }
     const { hub } = this.config;
     if (!hub || this.up || this.join === 'refused' || this.join === 'waiting' || this.join === 'version') return;
-    const addresses = [...peers.filter((p) => p.id === hub.id).map((p) => `${p.address}:${p.port}`), hub.address, ...this.config.peers];
+    const addresses = [
+      ...peers.filter((p) => p.id === hub.id).map((p) => `${p.address}:${p.port}`),
+      hub.address,
+      ...this.config.peers,
+    ];
     for (const a of new Set(addresses)) if (a) this.reach(a, [this.config.deviceKey ? this.config.id : PAIR]);
   }
 
@@ -256,7 +292,12 @@ export class Daemon {
       };
       link.send({ hello: mine });
     });
-    const valid = hello && typeof hello.id === 'string' && typeof hello.name === 'string' && hello.id !== this.config.id && hello.isHub !== this.isHub;
+    const valid =
+      hello &&
+      typeof hello.id === 'string' &&
+      typeof hello.name === 'string' &&
+      hello.id !== this.config.id &&
+      hello.isHub !== this.isHub;
     if (!valid || this.stopped) return link.close();
     if (hello.v !== PROTOCOL) {
       if (!this.isHub && hello.id === this.config.hub?.id) this.setJoin('version');

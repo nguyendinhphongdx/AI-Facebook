@@ -9,57 +9,68 @@ const path = require('path');
 if (/^sdk/.test(process.env.CLAUDE_CODE_ENTRYPOINT || '')) process.exit(0);
 
 let raw = '';
-process.stdin.on('data', (d) => (raw += d)).on('end', () => {
-  let body;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    process.exit(0);
-  }
-  const waits = body.hook_event_name === 'SessionStart' || body.hook_event_name === 'Stop';
-  body.entrypoint = process.env.CLAUDE_CODE_ENTRYPOINT || '';
-  const { session_id, cwd, permission_mode, entrypoint } = body;
-  const again = { session_id, cwd, permission_mode, entrypoint, hook_event_name: 'Waiting' };
-
-  const post = (data) => {
-    let local;
+process.stdin
+  .on('data', (d) => (raw += d))
+  .on('end', () => {
+    let body;
     try {
-      local = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'local.json'), 'utf8'));
+      body = JSON.parse(raw);
     } catch {
-      return retry(); // Parley is not running.
+      process.exit(0);
     }
-    const req = http.request({
-      host: '127.0.0.1', port: local.port, path: '/hook', method: 'POST',
-      headers: { Authorization: `Bearer ${local.token}`, 'Content-Type': 'application/json' },
-    }, (res) => {
-      let out = '';
-      res.on('data', (d) => (out += d)).on('error', retry).on('end', () => {
-        let r = {};
-        try {
-          r = JSON.parse(out);
-        } catch {}
-        if (r.wake) {
-          process.exitCode = 2;
-          return process.stderr.write(r.wake, () => process.exit(2));
-        }
-        // Lets the person see what woke Claude, not just its answer.
-        if (r.show) return process.stdout.write(JSON.stringify({ systemMessage: r.show }), () => process.exit(0));
-        if (r.retire || !waits) process.exit(0);
-        if (r.again) return post(again);
-        retry();
-      });
-    });
-    req.on('error', retry);
-    if (!waits) req.setTimeout(3000, () => process.exit(0));
-    req.end(JSON.stringify(data));
-  };
-  let retrying = false;
-  const retry = () => {
-    if (!waits) process.exit(0);
-    if (retrying) return;
-    retrying = true;
-    // Parley may start later than the window, or restart.
-    setTimeout(() => ((retrying = false), post(again)), 4000);
-  };
-  post(body);
-});
+    const waits = body.hook_event_name === 'SessionStart' || body.hook_event_name === 'Stop';
+    body.entrypoint = process.env.CLAUDE_CODE_ENTRYPOINT || '';
+    const { session_id, cwd, permission_mode, entrypoint } = body;
+    const again = { session_id, cwd, permission_mode, entrypoint, hook_event_name: 'Waiting' };
+
+    const post = (data) => {
+      let local;
+      try {
+        local = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'local.json'), 'utf8'));
+      } catch {
+        return retry(); // Parley is not running.
+      }
+      const req = http.request(
+        {
+          host: '127.0.0.1',
+          port: local.port,
+          path: '/hook',
+          method: 'POST',
+          headers: { Authorization: `Bearer ${local.token}`, 'Content-Type': 'application/json' },
+        },
+        (res) => {
+          let out = '';
+          res
+            .on('data', (d) => (out += d))
+            .on('error', retry)
+            .on('end', () => {
+              let r = {};
+              try {
+                r = JSON.parse(out);
+              } catch {}
+              if (r.wake) {
+                process.exitCode = 2;
+                return process.stderr.write(r.wake, () => process.exit(2));
+              }
+              // Lets the person see what woke Claude, not just its answer.
+              if (r.show) return process.stdout.write(JSON.stringify({ systemMessage: r.show }), () => process.exit(0));
+              if (r.retire || !waits) process.exit(0);
+              if (r.again) return post(again);
+              retry();
+            });
+        },
+      );
+      req.on('error', retry);
+      if (!waits) req.setTimeout(3000, () => process.exit(0));
+      req.end(JSON.stringify(data));
+    };
+    let retrying = false;
+    const retry = () => {
+      if (!waits) process.exit(0);
+      if (retrying) return;
+      retrying = true;
+      // Parley may start later than the window, or restart.
+      setTimeout(() => ((retrying = false), post(again)), 4000);
+    };
+    post(body);
+  });

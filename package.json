@@ -19,10 +19,13 @@
   "scripts": {
     "build": "tsc && tsc -p web && tsc -p scripts && node web/build.mjs",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
+    "check": "biome check",
+    "fix": "biome check --write",
     "probe": "node --disable-warning=ExperimentalWarning scripts/probe/run.ts",
     "prepare": "npm run build"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@fontsource/be-vietnam-pro": "^6.0.2",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@tailwindcss/cli": "^4.3.5",

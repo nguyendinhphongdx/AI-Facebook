@@ -27,7 +27,10 @@ export function linkPair(): [Link, Link] {
     open = false;
     setImmediate(() => (a.onClose(), b.onClose()));
   };
-  for (const [from, to] of [[a, b], [b, a]] as const) {
+  for (const [from, to] of [
+    [a, b],
+    [b, a],
+  ] as const) {
     from.send = (m) => {
       const copy = JSON.stringify(m);
       setImmediate(() => open && to.onMessage(JSON.parse(copy)));
@@ -84,7 +87,9 @@ export class Rpc {
       reply = { result: (await handler(m.method, m.params ?? {})) ?? null };
     } catch (e) {
       if (!(e instanceof PublicError)) console.error(e);
-      reply = { error: e instanceof PublicError ? { code: e.code, message: e.message } : { code: 'internal', message: 'Internal error.' } };
+      reply = {
+        error: e instanceof PublicError ? { code: e.code, message: e.message } : { code: 'internal', message: 'Internal error.' },
+      };
     }
     if (m.id !== undefined && !this.closed) this.link.send({ id: m.id, ...reply });
   }

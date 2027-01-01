@@ -1,16 +1,18 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FakeModel } from './fake-model.ts';
 import { until } from './terminal.ts';
-import { Workspace, type Check } from './workspace.ts';
+import { type Check, Workspace } from './workspace.ts';
 
 export async function probeCodex(program: string, model: FakeModel): Promise<Check[]> {
   const w = new Workspace(program, { FAKE_KEY: 'x' });
   w.env.CODEX_HOME = w.config;
-  writeFileSync(join(w.config, 'config.toml'), `
+  writeFileSync(
+    join(w.config, 'config.toml'),
+    `
 model = "fake"
 model_provider = "fake"
 approval_policy = "on-request"
@@ -22,11 +24,15 @@ wire_api = "responses"
 env_key = "FAKE_KEY"
 [projects.${JSON.stringify(w.project)}]
 trust_level = "trusted"
-`);
+`,
+  );
   try {
     const live = await control(w);
     const writer = fileURLToPath(new URL('writer-mcp.cjs', import.meta.url));
-    appendFileSync(join(w.config, 'config.toml'), `[mcp_servers.probe]\ncommand = ${JSON.stringify(process.execPath)}\nargs = ${JSON.stringify([writer, join(w.project, 'by-mcp')])}\n`);
+    appendFileSync(
+      join(w.config, 'config.toml'),
+      `[mcp_servers.probe]\ncommand = ${JSON.stringify(process.execPath)}\nargs = ${JSON.stringify([writer, join(w.project, 'by-mcp')])}\n`,
+    );
     return [...(await headless(w)), ...live];
   } finally {
     // Codex starts a background server of its own, which would outlive the window.
@@ -43,8 +49,21 @@ async function headless(w: Workspace): Promise<Check[]> {
     { name: 'Chạy ngầm trả lời được', ok: answer.out.includes('ANSWER(hello)'), detail: 'không báo giá USD' },
     { name: 'Đối chứng: workspace-write thì ghi được file', ok: await shell('workspace-write') },
     { name: 'Chỉ đọc bằng --sandbox read-only: không ghi được file', ok: !(await shell('read-only')) },
-    { name: 'Đối chứng: MCP tool ghi được khi được duyệt sẵn', ok: await mcp('--sandbox', 'read-only', '-c', 'mcp_servers.probe.default_tools_approval_mode="approve"') },
-    { name: 'Tắt MCP server của người dùng thì chặn được', ok: !(await mcp('--sandbox', 'read-only', '-c', 'mcp_servers.probe.default_tools_approval_mode="approve"', '-c', 'mcp_servers.probe.enabled=false')) },
+    {
+      name: 'Đối chứng: MCP tool ghi được khi được duyệt sẵn',
+      ok: await mcp('--sandbox', 'read-only', '-c', 'mcp_servers.probe.default_tools_approval_mode="approve"'),
+    },
+    {
+      name: 'Tắt MCP server của người dùng thì chặn được',
+      ok: !(await mcp(
+        '--sandbox',
+        'read-only',
+        '-c',
+        'mcp_servers.probe.default_tools_approval_mode="approve"',
+        '-c',
+        'mcp_servers.probe.enabled=false',
+      )),
+    },
   ];
 }
 
@@ -59,7 +78,9 @@ class Control {
   constructor(w: Workspace) {
     this.child = spawn(w.program, ['app-server', 'proxy'], { cwd: w.project, env: w.env, stdio: ['pipe', 'pipe', 'ignore'] });
     this.child.stdout!.on('data', (d: Buffer) => this.read(d));
-    this.child.stdin!.write(`GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ${randomBytes(16).toString('base64')}\r\n\r\n`);
+    this.child.stdin!.write(
+      `GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ${randomBytes(16).toString('base64')}\r\n\r\n`,
+    );
   }
 
   async connect(): Promise<boolean> {
@@ -80,7 +101,10 @@ class Control {
   send(message: object): void {
     const body = Buffer.from(JSON.stringify(message));
     const mask = randomBytes(4);
-    const head = body.length < 126 ? Buffer.from([0x81, 0x80 | body.length]) : Buffer.from([0x81, 0xfe, body.length >> 8, body.length & 255]);
+    const head =
+      body.length < 126
+        ? Buffer.from([0x81, 0x80 | body.length])
+        : Buffer.from([0x81, 0xfe, body.length >> 8, body.length & 255]);
     this.child.stdin!.write(Buffer.concat([head, mask, Buffer.from(body.map((b, i) => b ^ mask[i % 4]!))]));
   }
   close(): void {
@@ -122,7 +146,10 @@ async function control(w: Workspace): Promise<Check[]> {
     }
     await c.call('turn/start', { threadId: thread, input: [{ type: 'text', text: 'SAY: from-outside', text_elements: [] }] });
     const shown = !!(await until(() => t.screen().includes('ANSWER(from-outside)'), 8000));
-    const answered = !!(await until(() => c!.received.some((m) => m.method === 'item/completed' && JSON.stringify(m).includes('ANSWER(from-outside)')), 3000));
+    const answered = !!(await until(
+      () => c!.received.some((m) => m.method === 'item/completed' && JSON.stringify(m).includes('ANSWER(from-outside)')),
+      3000,
+    ));
 
     const dialog = () => t.screen().includes('Would you like to run');
     const ask = async (name: string) => {

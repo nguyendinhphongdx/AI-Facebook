@@ -1,4 +1,4 @@
-import { timingSafeEqual, createHash } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -7,8 +7,14 @@ import { PublicError } from '../protocol/rpc.ts';
 
 const MAX_BODY = 2 << 20;
 const PAGE = new URL('../../dist-web/', import.meta.url);
-const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2' };
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const TYPES: Record<string, string> = {
+  html: 'text/html; charset=utf-8',
+  js: 'text/javascript',
+  css: 'text/css',
+  woff2: 'font/woff2',
+};
+const CSP =
+  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
@@ -146,7 +152,8 @@ export function createLocalServer(daemon: Daemon, system?: System): Server {
       if (origin && origin !== `http://${host}`) return reply(403, {});
       reply(200, { result: (await api(path.slice('/api/'.length), await body(req))) ?? null });
     })().catch((e: unknown) => {
-      if (e instanceof PublicError) return reply(e.code === 'unauthorized' ? 401 : 400, { error: { code: e.code, message: e.message } });
+      if (e instanceof PublicError)
+        return reply(e.code === 'unauthorized' ? 401 : 400, { error: { code: e.code, message: e.message } });
       console.error(e);
       reply(500, { error: { code: 'internal', message: 'Parley gặp lỗi. Xem chi tiết trong terminal.' } });
     });

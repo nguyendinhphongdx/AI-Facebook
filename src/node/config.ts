@@ -28,7 +28,12 @@ export function writePrivate(path: string, data: string): void {
 
 export function loadConfig(home: string): Config {
   const fresh: Config = {
-    id: randomUUID(), name: hostname().replace(/\.local$/, ''), groupKey: '', hub: null, deviceKey: '', peers: [],
+    id: randomUUID(),
+    name: hostname().replace(/\.local$/, ''),
+    groupKey: '',
+    hub: null,
+    deviceKey: '',
+    peers: [],
     token: randomBytes(32).toString('base64url'),
   };
   let raw: string;

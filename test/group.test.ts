@@ -41,19 +41,28 @@ async function machine(udpPort: number | null = null) {
     rmSync(home, { recursive: true, force: true, maxRetries: 10 });
   });
   const api = async (method: string, params: object = {}) => {
-    const res = await fetch(`http://127.0.0.1:${port}/api/${method}`, { method: 'POST', body: JSON.stringify(params), headers: { Cookie: `parley=${daemon.config.token}` } });
+    const res = await fetch(`http://127.0.0.1:${port}/api/${method}`, {
+      method: 'POST',
+      body: JSON.stringify(params),
+      headers: { Cookie: `parley=${daemon.config.token}` },
+    });
     const data: any = await res.json();
     if (!res.ok) throw new Error(data.error?.code ?? res.status);
     return data.result;
   };
   /** Run the real hook the way Claude Code does. */
   const hook = (event: string, session: string, more: object = {}, env: object = {}) => {
-    const child = spawn(process.execPath, [join(home, 'bin', 'hook.cjs')], { env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'cli', ...env } });
+    const child = spawn(process.execPath, [join(home, 'bin', 'hook.cjs')], {
+      env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'cli', ...env },
+    });
     let err = '';
     child.stderr.setEncoding('utf8').on('data', (d) => (err += d));
     child.stdin.end(JSON.stringify({ session_id: session, cwd: `/work/${session}`, hook_event_name: event, ...more }));
     cleanup.push(() => child.kill());
-    return { child, done: new Promise<{ code: number | null; err: string }>((r) => child.on('close', (c) => r({ code: c, err }))) };
+    return {
+      child,
+      done: new Promise<{ code: number | null; err: string }>((r) => child.on('close', (c) => r({ code: c, err }))),
+    };
   };
   /** A pretend Claude window that answers every message with `reply`. */
   const window = (session: string, reply: (prompt: string) => string | Promise<string>) => {
@@ -81,13 +90,16 @@ async function group(udp: number | null = null) {
   return { hub, pc };
 }
 async function letIn(hub: M, pc: M) {
-  const need = await until('a machine asking to join', async () => (await hub.api('state')).group.needs.find((n: any) => n.kind === 'machine'));
+  const need = await until('a machine asking to join', async () =>
+    (await hub.api('state')).group.needs.find((n: any) => n.kind === 'machine'),
+  );
   assert.equal(need.node.name, 'PC');
   assert.equal((await pc.api('state')).join, 'waiting');
   await hub.api('ui.machine', { id: need.node.id, action: 'approve' });
   await until('the machine to connect', async () => (await pc.api('state')).join === 'connected');
 }
-const account = (m: M, handle: string) => until(handle, async () => (await m.api('state')).group?.accounts.find((a: any) => a.handle === handle && a.status === 'idle'));
+const account = (m: M, handle: string) =>
+  until(handle, async () => (await m.api('state')).group?.accounts.find((a: any) => a.handle === handle && a.status === 'idle'));
 
 test('two machines join, and an agent on one asks an agent on the other through MCP', async () => {
   const { hub, pc } = await group();
@@ -100,17 +112,27 @@ test('two machines join, and an agent on one asks an agent on the other through 
   await account(pc, 'api-server');
 
   const client = new Client({ name: 'test', version: '0' });
-  await client.connect(new StdioClientTransport({
-    command: process.execPath, args: [join(hub.home, 'bin', 'mcp.cjs'), 'claude'], env: { ...process.env, CLAUDE_CODE_SESSION_ID: 'api-server' } as Record<string, string>,
-  }));
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [join(hub.home, 'bin', 'mcp.cjs'), 'claude'],
+      env: { ...process.env, CLAUDE_CODE_SESSION_ID: 'api-server' } as Record<string, string>,
+    }),
+  );
   cleanup.push(() => client.close());
   const call = async (name: string, args: Record<string, unknown> = {}) => {
     const r: any = await client.callTool({ name, arguments: args });
     return r.isError ? r.content[0].text : JSON.parse(r.content[0].text);
   };
   assert.equal((await client.listTools()).tools.length, 5);
-  assert.deepEqual((await call('find_agents')).agents.map((a: any) => [a.name, a.machine]), [['web-app', 'PC']]);
-  assert.equal((await call('send_message', { to: 'web-app', text: 'Đổi API chưa?', wait_seconds: 10 })).reply, 'Rồi, nhánh feat/orders');
+  assert.deepEqual(
+    (await call('find_agents')).agents.map((a: any) => [a.name, a.machine]),
+    [['web-app', 'PC']],
+  );
+  assert.equal(
+    (await call('send_message', { to: 'web-app', text: 'Đổi API chưa?', wait_seconds: 10 })).reply,
+    'Rồi, nhánh feat/orders',
+  );
   assert.match(await call('send_message', { to: 'nobody', text: 'x' }), /No agent named/);
 
   // The person, from the other machine, gets an answer too.
@@ -194,7 +216,7 @@ test('hooks: busy windows are left alone, closed ones go offline, headless runs 
   assert.equal((await hub.api('state')).group.accounts.length, 1);
 });
 
-test('after an interrupted turn, the user\'s own answer stays private', async () => {
+test("after an interrupted turn, the user's own answer stays private", async () => {
   const { hub } = await group();
   const waiter = hub.hook('SessionStart', 's1');
   const a = await account(hub, 's1');
@@ -206,7 +228,10 @@ test('after an interrupted turn, the user\'s own answer stays private', async ()
   await account(hub, 's1');
   await sleep(300);
   const talk = await hub.api('ui.conversation', { account: a.id });
-  assert.deepEqual(talk.map((m: any) => [m.text, m.delivery]), [['question', 'answered']]);
+  assert.deepEqual(
+    talk.map((m: any) => [m.text, m.delivery]),
+    [['question', 'answered']],
+  );
 });
 
 test('permission questions say what is asked and end when answered; an interruption is shown', async () => {
@@ -215,7 +240,11 @@ test('permission questions say what is asked and end when answered; an interrupt
   await account(hub, 's1');
   const file = join(hub.home, 'talk.jsonl');
   writeFileSync(file, 'x');
-  const ask = hub.hook('PermissionRequest', 's1', { tool_name: 'Bash', tool_input: { command: 'rm -rf build' }, transcript_path: file });
+  const ask = hub.hook('PermissionRequest', 's1', {
+    tool_name: 'Bash',
+    tool_input: { command: 'rm -rf build' },
+    transcript_path: file,
+  });
   let out = '';
   ask.child.stdout.on('data', (d) => (out += d));
   assert.equal((await ask.done).code, 0);
@@ -241,7 +270,8 @@ test('the local server only answers its own page', async () => {
   const m = await machine();
   const url = `http://127.0.0.1:${m.port}`;
   const cookie = { Cookie: `parley=${m.daemon.config.token}` };
-  const post = (path: string, headers: Record<string, string>) => fetch(url + path, { method: 'POST', body: '{}', headers }).then((r) => r.status);
+  const post = (path: string, headers: Record<string, string>) =>
+    fetch(url + path, { method: 'POST', body: '{}', headers }).then((r) => r.status);
   assert.equal(await post('/api/state', {}), 401);
   assert.equal(await post('/api/state', { Cookie: 'parley=wrong' }), 401);
   assert.equal(await post('/api/state', { ...cookie, Origin: 'https://evil.example' }), 403);

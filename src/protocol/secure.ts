@@ -54,14 +54,17 @@ export function listen(
     if (f && Date.now() - f.since > FAILURE_WINDOW_MS) failures.delete(ip);
     return (failures.get(ip)?.count ?? 0) >= MAX_FAILURES;
   };
-  const server = tls.createServer({
-    ...TLS,
-    handshakeTimeout: 8000,
-    pskCallback: (socket, identity) => {
-      identities.set(socket, identity);
-      return keyFor(identity) as NodeJS.ArrayBufferView | null;
+  const server = tls.createServer(
+    {
+      ...TLS,
+      handshakeTimeout: 8000,
+      pskCallback: (socket, identity) => {
+        identities.set(socket, identity);
+        return keyFor(identity) as NodeJS.ArrayBufferView | null;
+      },
     },
-  }, (socket) => onLink(socketLink(socket), identities.get(socket) ?? '', plainIp(socket.remoteAddress)));
+    (socket) => onLink(socketLink(socket), identities.get(socket) ?? '', plainIp(socket.remoteAddress)),
+  );
   server.on('connection', (socket: Socket) => {
     if (blocked(plainIp(socket.remoteAddress))) socket.destroy();
   });
@@ -73,10 +76,12 @@ export function listen(
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(port, host, () => resolve({
-      port: (server.address() as { port: number }).port,
-      close: () => server.close(),
-    }));
+    server.listen(port, host, () =>
+      resolve({
+        port: (server.address() as { port: number }).port,
+        close: () => server.close(),
+      }),
+    );
   });
 }
 
@@ -85,7 +90,10 @@ const plainIp = (ip: string | undefined) => (ip ?? '').replace(/^::ffff:/, '');
 export function dial(host: string, port: number, identity: string, key: Buffer): Promise<Link> {
   return new Promise((resolve, reject) => {
     const socket = tls.connect({
-      ...TLS, host, port, checkServerIdentity: () => undefined,
+      ...TLS,
+      host,
+      port,
+      checkServerIdentity: () => undefined,
       pskCallback: () => ({ psk: key as NodeJS.ArrayBufferView, identity }),
     });
     const timer = setTimeout(() => socket.destroy(new Error('timeout')), 5000);
